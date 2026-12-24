@@ -1,0 +1,6 @@
+{
+  "name": "WisdomLearn",
+  "description": "Offline-ready Nigerian secondary school study companion with complete JSS1 to SS3 WAEC-aligned lessons, quizzes, progress tracking, and an AI tutor.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
