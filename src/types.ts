@@ -74,11 +74,25 @@ export interface QuizRecord {
   lastTaken: string;
 }
 
+export interface CoinTransaction {
+  id: string;
+  label: string;
+  amount: number;
+  date: string;
+}
+
 export interface ProgressState {
   selectedClass: ClassLevel | null;
   completedLessons: string[];
   quizRecords: Record<string, QuizRecord>;
   recentTopics: string[];
+  coins: number;
+  rewardedLessons: string[];
+  rewardedWords: string[];
+  unlockedRewards: string[];
+  coinHistory: CoinTransaction[];
+  lastDailyClaim: string | null;
+  dailyStreak: number;
 }
 
 export interface DictionaryEntry {
@@ -98,4 +112,5 @@ export type AppRoute =
   | {name: 'tutor'}
   | {name: 'search'}
   | {name: 'dictionary'}
+  | {name: 'coins'}
   | {name: 'about'};

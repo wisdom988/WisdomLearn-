@@ -7,7 +7,31 @@ const DEFAULT_STATE: ProgressState = {
   completedLessons: [],
   quizRecords: {},
   recentTopics: [],
+  coins: 0,
+  rewardedLessons: [],
+  rewardedWords: [],
+  unlockedRewards: [],
+  coinHistory: [],
+  lastDailyClaim: null,
+  dailyStreak: 0,
 };
+
+export function getTodayKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getYesterdayKey(): string {
+  const prev = new Date();
+  prev.setDate(prev.getDate() - 1);
+  const y = prev.getFullYear();
+  const m = String(prev.getMonth() + 1).padStart(2, '0');
+  const d = String(prev.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export function loadProgress(): ProgressState {
   try {
@@ -21,6 +45,13 @@ export function loadProgress(): ProgressState {
       completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
       quizRecords: parsed.quizRecords && typeof parsed.quizRecords === 'object' ? parsed.quizRecords : {},
       recentTopics: Array.isArray(parsed.recentTopics) ? parsed.recentTopics : [],
+      coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? parsed.coins : 0,
+      rewardedLessons: Array.isArray(parsed.rewardedLessons) ? parsed.rewardedLessons : [],
+      rewardedWords: Array.isArray(parsed.rewardedWords) ? parsed.rewardedWords : [],
+      unlockedRewards: Array.isArray(parsed.unlockedRewards) ? parsed.unlockedRewards : [],
+      coinHistory: Array.isArray(parsed.coinHistory) ? parsed.coinHistory : [],
+      lastDailyClaim: typeof parsed.lastDailyClaim === 'string' ? parsed.lastDailyClaim : null,
+      dailyStreak: typeof parsed.dailyStreak === 'number' ? parsed.dailyStreak : 0,
     };
   } catch {
     return DEFAULT_STATE;

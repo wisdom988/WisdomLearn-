@@ -20,6 +20,7 @@ import type {DictionaryEntry} from '../types';
 
 interface DictionaryViewProps {
   isOnline: boolean;
+  onWordSaved?: (word: string) => void;
 }
 
 const FEATURED_WORDS = [
@@ -35,7 +36,7 @@ const FEATURED_WORDS = [
   'Ecosystem',
 ];
 
-export const DictionaryView: React.FC<DictionaryViewProps> = ({isOnline}) => {
+export const DictionaryView: React.FC<DictionaryViewProps> = ({isOnline, onWordSaved}) => {
   const [query, setQuery] = useState('');
   const [cachedEntries, setCachedEntries] = useState<DictionaryEntry[]>([]);
   const [isLoadingDict, setIsLoadingDict] = useState(true);
@@ -111,6 +112,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({isOnline}) => {
           return [entry, ...filtered];
         });
         setActiveEntry(entry);
+        onWordSaved?.(entry.word);
         return;
       }
 
@@ -124,7 +126,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({isOnline}) => {
       // Only show "No word found" after checking BOTH offline list and internet API
       setNotFound(true);
     },
-    [allEntries, isOnline]
+    [allEntries, isOnline, onWordSaved]
   );
 
   const handleSelectSuggestion = (entry: DictionaryEntry) => {

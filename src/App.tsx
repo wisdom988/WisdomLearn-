@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
-import {BookA, Bot, CircleHelp, Home, Info, Search, Share2} from 'lucide-react';
+import {BookA, Bot, CircleHelp, Coins, Home, Info, Search, Share2} from 'lucide-react';
 import {AboutView} from './components/AboutView';
+import {CoinsView} from './components/CoinsView';
 import {DictionaryView} from './components/DictionaryView';
 import {HomeView} from './components/HomeView';
 import {LessonView} from './components/LessonView';
@@ -10,6 +11,7 @@ import {ShareSheet} from './components/ShareSheet';
 import {TopicsView} from './components/TopicsView';
 import {TutorView} from './components/TutorView';
 import {getTopicById} from './data/curriculum';
+import {COIN_RATES, REWARDS_CATALOG} from './data/rewards';
 import {getClassMeta, getSubjectMeta} from './data/subjects';
 import {useOnlineStatus} from './hooks/usePWAInstall';
 import type {AppRoute, ClassLevel, LessonTopic, ProgressState, SubjectId} from './types';
@@ -18,7 +20,13 @@ import {
   triggerNativeShare,
   type SharePayload,
 } from './utils/share';
-import {loadProgress, makeQuizKey, saveProgress} from './utils/storage';
+import {
+  getTodayKey,
+  getYesterdayKey,
+  loadProgress,
+  makeQuizKey,
+  saveProgress,
+} from './utils/storage';
 
 const NAV_ITEMS = [
   {id: 'home' as const, label: 'Home', mobileLabel: 'Home', icon: Home},
@@ -34,7 +42,15 @@ export default function App() {
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [tutorPrefill, setTutorPrefill] = useState<string | undefined>(undefined);
+  const [coinToast, setCoinToast] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
+
+  const showToast = useCallback((msg: string) => {
+    setCoinToast(msg);
+    setTimeout(() => {
+      setCoinToast((current) => (current === msg ? null : current));
+    }, 2600);
+  }, []);
 
   useEffect(() => {
     saveProgress(progress);
@@ -60,24 +76,59 @@ export default function App() {
   const handleToggleComplete = useCallback((topicId: string) => {
     setProgress((prev) => {
       const exists = prev.completedLessons.includes(topicId);
+      if (exists) {
+        return {
+          ...prev,
+          completedLessons: prev.completedLessons.filter((id) => id !== topicId),
+        };
+      }
+      const alreadyRewarded = prev.rewardedLessons.includes(topicId);
+      const topicTitle = getTopicById(topicId)?.title ?? 'Lesson';
+      if (!alreadyRewarded) {
+        showToast(`+${COIN_RATES.completeLesson} coins earned for completing a lesson!`);
+      }
       return {
         ...prev,
-        completedLessons: exists
-          ? prev.completedLessons.filter((id) => id !== topicId)
-          : [...prev.completedLessons, topicId],
+        completedLessons: [...prev.completedLessons, topicId],
+        coins: alreadyRewarded ? prev.coins : prev.coins + COIN_RATES.completeLesson,
+        rewardedLessons: alreadyRewarded ? prev.rewardedLessons : [...prev.rewardedLessons, topicId],
+        coinHistory: alreadyRewarded
+          ? prev.coinHistory
+          : [
+              {
+                id: `lesson-${topicId}-${Date.now()}`,
+                label: `Completed lesson: ${topicTitle}`,
+                amount: COIN_RATES.completeLesson,
+                date: new Date().toISOString(),
+              },
+              ...prev.coinHistory,
+            ].slice(0, 30),
       };
     });
-  }, []);
+  }, [showToast]);
 
   const handleRecordScore = useCallback(
     (cls: ClassLevel, subject: SubjectId, score: number, total: number) => {
       const key = makeQuizKey(cls, subject);
       const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+      const earned = COIN_RATES.completeQuizBase + score * COIN_RATES.perCorrectAnswer;
+      const sMeta = getSubjectMeta(subject);
+      showToast(`+${earned} coins earned from quiz!`);
       setProgress((prev) => {
         const existing = prev.quizRecords[key];
         const isBetter = !existing || percentage >= existing.percentage;
         return {
           ...prev,
+          coins: prev.coins + earned,
+          coinHistory: [
+            {
+              id: `quiz-${key}-${Date.now()}`,
+              label: `Quiz: ${cls} ${sMeta.shortName} (${score}/${total})`,
+              amount: earned,
+              date: new Date().toISOString(),
+            },
+            ...prev.coinHistory,
+          ].slice(0, 30),
           quizRecords: {
             ...prev.quizRecords,
             [key]: {
@@ -91,7 +142,83 @@ export default function App() {
         };
       });
     },
-    []
+    [showToast]
+  );
+
+  const handleClaimDaily = useCallback(() => {
+    const today = getTodayKey();
+    const yesterday = getYesterdayKey();
+    setProgress((prev) => {
+      if (prev.lastDailyClaim === today) return prev;
+      const nextStreak = prev.lastDailyClaim === yesterday ? prev.dailyStreak + 1 : 1;
+      showToast(`+${COIN_RATES.dailyCheckIn} daily bonus coins claimed!`);
+      return {
+        ...prev,
+        coins: prev.coins + COIN_RATES.dailyCheckIn,
+        lastDailyClaim: today,
+        dailyStreak: nextStreak,
+        coinHistory: [
+          {
+            id: `daily-${today}`,
+            label: `Daily check-in (Day ${nextStreak})`,
+            amount: COIN_RATES.dailyCheckIn,
+            date: new Date().toISOString(),
+          },
+          ...prev.coinHistory,
+        ].slice(0, 30),
+      };
+    });
+  }, [showToast]);
+
+  const handleWordSaved = useCallback(
+    (word: string) => {
+      const normalized = word.trim().toLowerCase();
+      setProgress((prev) => {
+        if (prev.rewardedWords.includes(normalized)) return prev;
+        showToast(`+${COIN_RATES.saveDictionaryWord} coins for saving "${normalized}" offline!`);
+        return {
+          ...prev,
+          coins: prev.coins + COIN_RATES.saveDictionaryWord,
+          rewardedWords: [...prev.rewardedWords, normalized],
+          coinHistory: [
+            {
+              id: `word-${normalized}-${Date.now()}`,
+              label: `Saved word: ${normalized}`,
+              amount: COIN_RATES.saveDictionaryWord,
+              date: new Date().toISOString(),
+            },
+            ...prev.coinHistory,
+          ].slice(0, 30),
+        };
+      });
+    },
+    [showToast]
+  );
+
+  const handleUnlockReward = useCallback(
+    (rewardId: string) => {
+      const reward = REWARDS_CATALOG.find((r) => r.id === rewardId);
+      if (!reward) return;
+      setProgress((prev) => {
+        if (prev.unlockedRewards.includes(rewardId) || prev.coins < reward.cost) return prev;
+        showToast(`Unlocked: ${reward.title}!`);
+        return {
+          ...prev,
+          coins: prev.coins - reward.cost,
+          unlockedRewards: [...prev.unlockedRewards, rewardId],
+          coinHistory: [
+            {
+              id: `reward-${rewardId}-${Date.now()}`,
+              label: `Unlocked: ${reward.title}`,
+              amount: -reward.cost,
+              date: new Date().toISOString(),
+            },
+            ...prev.coinHistory,
+          ].slice(0, 30),
+        };
+      });
+    },
+    [showToast]
   );
 
   const handleResetProgress = useCallback(() => {
@@ -100,6 +227,13 @@ export default function App() {
       completedLessons: [],
       quizRecords: {},
       recentTopics: [],
+      coins: 0,
+      rewardedLessons: [],
+      rewardedWords: [],
+      unlockedRewards: [],
+      coinHistory: [],
+      lastDailyClaim: null,
+      dailyStreak: 0,
     });
   }, [progress.selectedClass]);
 
@@ -197,14 +331,30 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Primary action (Share App) */}
-          <button
-            onClick={handleShareApp}
-            className="min-h-[40px] px-3.5 md:px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Share2 className="w-4 h-4" />
-            <span>Share App</span>
-          </button>
+          {/* Zone 3: Coins beside Share App */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => navigate({name: 'coins'})}
+              aria-label={`Coins balance: ${progress.coins}`}
+              className={`min-h-[40px] px-3 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                route.name === 'coins'
+                  ? 'bg-amber-400 border-amber-500 text-slate-950'
+                  : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+              }`}
+            >
+              <Coins className="w-4 h-4 text-amber-600" />
+              <span>{progress.coins}</span>
+            </button>
+
+            <button
+              onClick={handleShareApp}
+              aria-label="Share App"
+              className="min-h-[40px] px-3 md:px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Share2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Share App</span>
+            </button>
+          </div>
         </div>
       </header>
 
@@ -298,7 +448,17 @@ export default function App() {
         )}
 
         {route.name === 'dictionary' && (
-          <DictionaryView isOnline={isOnline} />
+          <DictionaryView isOnline={isOnline} onWordSaved={handleWordSaved} />
+        )}
+
+        {route.name === 'coins' && (
+          <CoinsView
+            progress={progress}
+            onClaimDaily={handleClaimDaily}
+            onUnlockReward={handleUnlockReward}
+            onNavigateQuiz={() => navigate({name: 'quiz', classLevel: activeClass})}
+            onNavigateDictionary={() => navigate({name: 'dictionary'})}
+          />
         )}
 
         {route.name === 'about' && (
@@ -362,6 +522,17 @@ export default function App() {
           );
         })}
       </nav>
+
+      {/* Coin Toast Notification */}
+      {coinToast && (
+        <div
+          role="status"
+          className="fixed bottom-20 md:bottom-6 right-4 z-50 rounded-xl bg-slate-900 text-white px-4 py-3 text-sm font-semibold shadow-lg inline-flex items-center gap-2"
+        >
+          <Coins className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>{coinToast}</span>
+        </div>
+      )}
 
       {/* Fallback Share Sheet for Desktop / Non-Web-Share Browsers */}
       <ShareSheet payload={sharePayload} onClose={() => setSharePayload(null)} />
