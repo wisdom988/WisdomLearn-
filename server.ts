@@ -150,6 +150,11 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.get('/ads.txt', (_req: Request, res: Response) => {
+    res.type('text/plain; charset=utf-8');
+    res.sendFile(path.resolve(__dirname, isProd ? 'dist' : 'public', 'ads.txt'));
+  });
+
   if (!isProd) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
