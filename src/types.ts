@@ -81,6 +81,15 @@ export interface ProgressState {
   recentTopics: string[];
 }
 
+export interface DictionaryEntry {
+  word: string;
+  partOfSpeech: string;
+  meaning: string;
+  example: string;
+  category?: string;
+  source?: 'builtin' | 'online-cached';
+}
+
 export type AppRoute =
   | {name: 'home'}
   | {name: 'topics'; classLevel: ClassLevel; subject: SubjectId}
@@ -88,4 +97,5 @@ export type AppRoute =
   | {name: 'quiz'; classLevel?: ClassLevel; subject?: SubjectId}
   | {name: 'tutor'}
   | {name: 'search'}
+  | {name: 'dictionary'}
   | {name: 'about'};

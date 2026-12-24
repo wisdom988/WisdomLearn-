@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
-import {Bot, CircleHelp, Home, Info, Search, Share2} from 'lucide-react';
+import {BookA, Bot, CircleHelp, Home, Info, Search, Share2} from 'lucide-react';
 import {AboutView} from './components/AboutView';
+import {DictionaryView} from './components/DictionaryView';
 import {HomeView} from './components/HomeView';
 import {LessonView} from './components/LessonView';
 import {QuizView} from './components/QuizView';
@@ -24,6 +25,7 @@ const NAV_ITEMS = [
   {id: 'quiz' as const, label: 'Quiz', mobileLabel: 'Quiz', icon: CircleHelp},
   {id: 'tutor' as const, label: 'AI Tutor', mobileLabel: 'Tutor', icon: Bot},
   {id: 'search' as const, label: 'Search', mobileLabel: 'Search', icon: Search},
+  {id: 'dictionary' as const, label: 'Dictionary', mobileLabel: 'Dict', icon: BookA},
   {id: 'about' as const, label: 'About', mobileLabel: 'About', icon: Info},
 ];
 
@@ -295,6 +297,10 @@ export default function App() {
           />
         )}
 
+        {route.name === 'dictionary' && (
+          <DictionaryView isOnline={isOnline} />
+        )}
+
         {route.name === 'about' && (
           <AboutView
             progress={progress}
@@ -330,7 +336,7 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-6 items-center"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -338,17 +344,18 @@ export default function App() {
           return (
             <button
               key={item.id}
+              aria-label={item.label}
               onClick={() =>
                 navigate(
                   item.id === 'quiz' ? {name: 'quiz', classLevel: activeClass} : {name: item.id}
                 )
               }
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
+              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors px-0.5 ${
                 isActive ? 'text-emerald-800' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
               <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 2} />
-              <span className={`text-[11px] leading-none ${isActive ? 'font-bold' : 'font-medium'}`}>
+              <span className={`text-[10px] leading-none truncate max-w-full ${isActive ? 'font-bold' : 'font-medium'}`}>
                 {item.mobileLabel}
               </span>
             </button>
