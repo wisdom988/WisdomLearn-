@@ -10,6 +10,7 @@ import {
 import {buildQuizQuestions} from '../data/quizzes';
 import {CLASSES, getClassMeta, getSubjectMeta, SUBJECTS} from '../data/subjects';
 import type {ClassLevel, ProgressState, QuizQuestion, SubjectId} from '../types';
+import {playQuizFeedback} from '../utils/quizSound';
 import {getBestQuizRecord} from '../utils/storage';
 import {SubjectIcon} from './SubjectIcon';
 
@@ -75,6 +76,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     setSelectedOption(optionIdx);
     const currentQ = questions[currentIndex];
     const isCorrect = optionIdx === currentQ.correctIndex;
+    playQuizFeedback(isCorrect);
     if (isCorrect) {
       setScore((prev) => prev + 1);
     }
