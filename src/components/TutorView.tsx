@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import {CLASSES, SUBJECTS} from '../data/subjects';
 import type {ClassLevel, SubjectId} from '../types';
+import {getApiUrl} from '../utils/api';
 import {cleanTutorPlainText, TutorMessageContent} from '../utils/tutorFormatting';
 import {
   createChatId,
@@ -293,7 +294,7 @@ export const TutorView: React.FC<TutorViewProps> = ({
           return;
         }
         try {
-          const response = await fetch('/api/tutor', {
+          const response = await fetch(getApiUrl('/api/tutor'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
