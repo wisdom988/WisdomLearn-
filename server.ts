@@ -200,7 +200,7 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
         contents: promptInput,
         config: {
           systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
-          thinkingConfig: {thinkingLevel: ThinkingLevel.MINIMAL},
+          thinkingConfig: {thinkingLevel: ThinkingLevel.LOW},
           maxOutputTokens: 900,
         },
       });
@@ -212,7 +212,7 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
           contents: promptInput,
           config: {
             systemInstruction: TUTOR_SYSTEM_INSTRUCTION,
-            thinkingConfig: {thinkingLevel: ThinkingLevel.MINIMAL},
+            thinkingConfig: {thinkingLevel: ThinkingLevel.LOW},
             maxOutputTokens: 900,
           },
         });
