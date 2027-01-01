@@ -252,4 +252,12 @@ export const BIOGRAPHY_PORTRAITS: Record<string, BiographyPortraitInfo> = {
       'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/UN_Deputy_Secretary_General_Amina_J._Mohammed_%283x4_cropped%29.jpg/250px-UN_Deputy_Secretary_General_Amina_J._Mohammed_%283x4_cropped%29.jpg',
     credit: 'U.S. Department of State · Wikimedia Commons (Public domain)',
   },
+  'frank-igbojindu': {
+    imageUrl: '/assets/aistudio/dr-frank-igbojindu.jpg',
+    credit: 'Photo provided by WisdomLearn',
+  },
+  'gbede-el-sino-senenge': {
+    imageUrl: '/assets/aistudio/gbede-el-sino.jpg',
+    credit: 'Photo provided by WisdomLearn',
+  },
 };
