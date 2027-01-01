@@ -7,7 +7,7 @@ export interface SharePayload {
 export const DEFAULT_APP_SHARE: SharePayload = {
   title: 'WisdomLearn — Nigerian Secondary Study App',
   text: 'Study smarter for WAEC, NECO & BECE with WisdomLearn! Complete JSS1–SS3 notes, worked examples, offline quizzes, and an AI tutor.',
-  url: typeof window !== 'undefined' ? window.location.origin : 'https://wisdomlearn.app',
+    url: 'https://wisdomlearn988.onrender.com',
 };
 
 export async function triggerNativeShare(payload: SharePayload): Promise<'shared' | 'fallback'> {
