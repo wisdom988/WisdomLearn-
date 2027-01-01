@@ -319,7 +319,11 @@ export const TutorView: React.FC<TutorViewProps> = ({
               // Ignore JSON parse errors on error body
             }
             const httpErr = new Error(serverMsg);
-            if (attempt < MAX_RETRIES && isRetryableNetworkFailure(httpErr, response.status)) {
+            if (
+              attempt < MAX_RETRIES &&
+              !serverMsg.includes('GEMINI_API_KEY') &&
+              isRetryableNetworkFailure(httpErr, response.status)
+            ) {
               lastError = httpErr;
               await sleepWithAbort(RETRY_DELAYS_MS[attempt] ?? 1500, controller.signal);
               attempt += 1;
@@ -439,10 +443,15 @@ export const TutorView: React.FC<TutorViewProps> = ({
           err instanceof Error && err.message
             ? err.message
             : 'Could not reach the AI Tutor after 3 retries. Please check your internet connection and tap Try Again.';
-        const friendly =
-          msg.toLowerCase().includes('failed to fetch')
-            ? 'Network connection failed after 3 automatic retries. Please check your internet data or Wi-Fi and tap Try Again.'
-            : msg;
+        const lowerMessage = msg.toLowerCase();
+        const isConnectionError =
+          err instanceof TypeError ||
+          ['failed to fetch', 'load failed', 'network', 'connection', 'timeout'].some((part) =>
+            lowerMessage.includes(part)
+          );
+        const friendly = isConnectionError
+          ? 'Could not connect to the AI Tutor API after 3 attempts. Check your internet connection, and ask the app administrator to verify the HTTPS VITE_API_BASE_URL and /api/tutor service.'
+          : msg;
         setError(friendly);
         setLastFailedQuestion(trimmed);
       }

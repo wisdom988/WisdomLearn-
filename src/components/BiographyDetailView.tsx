@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {TextToSpeech} from '@capacitor-community/text-to-speech';
 import {
   ArrowLeft,
   BookOpen,
@@ -32,6 +33,14 @@ import {
   subscribeSpeechVoices,
   type SpeechSegment,
 } from '../utils/speech';
+import {isNativeCapacitorApp} from '../utils/capacitor';
+
+const NATIVE_TTS_INIT_ATTEMPTS = 20;
+const NATIVE_TTS_INIT_DELAY_MS = 250;
+const NATIVE_TTS_SEGMENT_TIMEOUT_MS = 30000;
+
+const wait = (ms: number) =>
+  new Promise<void>((resolve) => window.setTimeout(resolve, ms));
 
 function bioSectionClass(activeSectionId: string | null, id: string): string {
   return activeSectionId === id
@@ -171,6 +180,8 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
   const sessionRef = useRef(0);
   const queueRef = useRef<SpeechSegment[]>([]);
   const indexRef = useRef(0);
+  const nativeLanguageRef = useRef<string | null>(null);
+  const nativeTtsReadyRef = useRef(false);
   const speedRef = useRef<number>(initialPrefs.rate);
   const voiceKeyRef = useRef<string>(initialPrefs.voiceKey);
   const stateRef = useRef<'idle' | 'playing' | 'paused'>('idle');
@@ -211,13 +222,18 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
   const minsRead = useMemo(() => calculateReadMinutes(bio), [bio]);
 
   const stopSpeech = useCallback(() => {
+    const wasActive = stateRef.current !== 'idle';
     sessionRef.current += 1;
     stateRef.current = 'idle';
     queueRef.current = [];
     indexRef.current = 0;
     setSpeechState('idle');
     setActiveProgress(null);
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (isNativeCapacitorApp() && wasActive) {
+      void TextToSpeech.stop().catch((error) => {
+        console.warn('Could not stop native Read Aloud.', error);
+      });
+    } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
       } catch {
@@ -229,7 +245,6 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
   const speakChunk = useCallback((sessionId: number, chunkIdx: number, voiceKey: string) => {
     if (sessionId !== sessionRef.current) return;
     if (!isSpeechSynthesisSupported()) return;
-    const synth = window.speechSynthesis;
     const list = queueRef.current;
     if (chunkIdx >= list.length) {
       stateRef.current = 'idle';
@@ -247,6 +262,122 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
       total: list.length,
     });
 
+    if (isNativeCapacitorApp()) {
+      const speakNativeQueue = async () => {
+        try {
+          let nativeLanguage = nativeLanguageRef.current;
+          if (!nativeLanguage) {
+            let languages: string[] = [];
+            for (let attempt = 0; attempt < NATIVE_TTS_INIT_ATTEMPTS; attempt += 1) {
+              if (sessionId !== sessionRef.current) return;
+              try {
+                ({languages} = await TextToSpeech.getSupportedLanguages());
+                if (languages.length > 0) break;
+              } catch (error) {
+                if (attempt === NATIVE_TTS_INIT_ATTEMPTS - 1) throw error;
+              }
+              await wait(NATIVE_TTS_INIT_DELAY_MS);
+            }
+            nativeLanguage =
+              languages.find((language) => language.toLowerCase() === 'en-ng') ??
+              languages.find((language) => language.toLowerCase() === 'en-us') ??
+              languages.find((language) => /^en(?:-|$)/i.test(language)) ??
+              null;
+            if (!nativeLanguage) {
+              throw new Error('No English text-to-speech voice is installed.');
+            }
+            nativeLanguageRef.current = nativeLanguage;
+          }
+          if (sessionId !== sessionRef.current) return;
+
+          for (let idx = chunkIdx; idx < list.length; idx += 1) {
+            if (sessionId !== sessionRef.current) return;
+            const segment = list[idx];
+            indexRef.current = idx;
+            setActiveProgress({
+              sectionId: segment.sectionId,
+              sectionLabel: segment.sectionLabel,
+              index: idx + 1,
+              total: list.length,
+            });
+
+            try {
+              const initAttempts = nativeTtsReadyRef.current ? 1 : NATIVE_TTS_INIT_ATTEMPTS;
+              let spoken = false;
+              for (let attempt = 0; attempt < initAttempts; attempt += 1) {
+                let timeoutId = 0;
+                try {
+                  await Promise.race([
+                    TextToSpeech.speak({
+                      text: segment.text,
+                      lang: nativeLanguage,
+                      rate: speedRef.current,
+                      pitch: DEFAULT_SPEECH_PITCH,
+                      volume: 1,
+                    }),
+                    new Promise<never>((_, reject) => {
+                      timeoutId = window.setTimeout(
+                        () => reject(new Error('Text-to-speech sentence timed out.')),
+                        NATIVE_TTS_SEGMENT_TIMEOUT_MS
+                      );
+                    }),
+                  ]);
+                  nativeTtsReadyRef.current = true;
+                  spoken = true;
+                  break;
+                } catch (error) {
+                  const message = error instanceof Error ? error.message.toLowerCase() : '';
+                  if (
+                    (message.includes('not yet initialized') ||
+                      message.includes('not available')) &&
+                    attempt < NATIVE_TTS_INIT_ATTEMPTS - 1
+                  ) {
+                    await wait(NATIVE_TTS_INIT_DELAY_MS);
+                    continue;
+                  }
+                  throw error;
+                } finally {
+                  window.clearTimeout(timeoutId);
+                }
+              }
+              if (!spoken) {
+                throw new Error('The Android text-to-speech engine did not initialize.');
+              }
+            } catch (error) {
+              if (sessionId !== sessionRef.current) return;
+              const message = error instanceof Error ? error.message.toLowerCase() : '';
+              if (
+                !nativeTtsReadyRef.current &&
+                (message.includes('not yet initialized') || message.includes('not available'))
+              ) {
+                throw error;
+              }
+              console.warn(`Native Read Aloud skipped sentence ${idx + 1}.`, error);
+              await TextToSpeech.stop().catch(() => undefined);
+            }
+          }
+
+          if (sessionId === sessionRef.current) {
+            stateRef.current = 'idle';
+            setSpeechState('idle');
+            setActiveProgress(null);
+          }
+        } catch (error) {
+          if (sessionId !== sessionRef.current) return;
+          console.error('Native Read Aloud could not initialize.', error);
+          stateRef.current = 'idle';
+          setSpeechState('idle');
+          setActiveProgress(null);
+          setSpeechNotice(
+            'Unable to start Read Aloud. Check that an English text-to-speech voice is installed and enabled on this device.'
+          );
+        }
+      };
+      void speakNativeQueue();
+      return;
+    }
+
+    const synth = window.speechSynthesis;
     const availableVoices = getDeviceVoices();
     const chosenVoice = pickPreferredEnglishVoice(availableVoices, voiceKey);
 
@@ -283,6 +414,32 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
       setSpeechNotice('Read Aloud is not supported on this browser.');
       return;
     }
+    if (isNativeCapacitorApp()) {
+      if (stateRef.current === 'playing') {
+        sessionRef.current += 1;
+        void TextToSpeech.stop().catch((error) => {
+          console.warn('Could not pause native Read Aloud.', error);
+          setSpeechNotice('Unable to pause Read Aloud on this device.');
+        });
+        stateRef.current = 'paused';
+        setSpeechState('paused');
+        return;
+      }
+
+      const segments =
+        queueRef.current.length > 0
+          ? queueRef.current
+          : buildBiographySpeechSegments(bio);
+      if (!segments.length) return;
+      queueRef.current = segments;
+      const startIndex = stateRef.current === 'paused' ? indexRef.current : 0;
+      sessionRef.current += 1;
+      stateRef.current = 'playing';
+      setSpeechState('playing');
+      speakChunk(sessionRef.current, startIndex, voiceKeyRef.current);
+      return;
+    }
+
     const synth = window.speechSynthesis;
 
     if (stateRef.current === 'playing') {
@@ -345,14 +502,23 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
         const currentIdx = indexRef.current;
         const nextSession = sessionRef.current + 1;
         sessionRef.current = nextSession;
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
         stateRef.current = 'playing';
         setSpeechState('playing');
-        speakChunk(nextSession, currentIdx, voiceKeyRef.current);
+        if (isNativeCapacitorApp()) {
+          void TextToSpeech.stop()
+            .then(() => speakChunk(nextSession, currentIdx, voiceKeyRef.current))
+            .catch((error) => {
+              console.error('Could not restart native Read Aloud.', error);
+              setSpeechNotice('Unable to restart Read Aloud on this device.');
+            });
+        } else {
+          try {
+            window.speechSynthesis.cancel();
+          } catch {
+            // ignore
+          }
+          speakChunk(nextSession, currentIdx, voiceKeyRef.current);
+        }
       }
     },
     [speakChunk]
@@ -370,14 +536,23 @@ export const BiographyDetailView: React.FC<BiographyDetailViewProps> = ({
         const currentIdx = indexRef.current;
         const nextSession = sessionRef.current + 1;
         sessionRef.current = nextSession;
-        try {
-          window.speechSynthesis.cancel();
-        } catch {
-          // ignore
-        }
         stateRef.current = 'playing';
         setSpeechState('playing');
-        speakChunk(nextSession, currentIdx, nextVoiceKey);
+        if (isNativeCapacitorApp()) {
+          void TextToSpeech.stop()
+            .then(() => speakChunk(nextSession, currentIdx, nextVoiceKey))
+            .catch((error) => {
+              console.error('Could not restart native Read Aloud.', error);
+              setSpeechNotice('Unable to restart Read Aloud on this device.');
+            });
+        } else {
+          try {
+            window.speechSynthesis.cancel();
+          } catch {
+            // ignore
+          }
+          speakChunk(nextSession, currentIdx, nextVoiceKey);
+        }
       }
     },
     [speakChunk]
