@@ -1,6 +1,8 @@
 import React, {useMemo, useState} from 'react';
 import {CheckCircle2, ChevronRight, Search, X} from 'lucide-react';
 import {searchTopics} from '../data/curriculum';
+import {getExtraSubjectById, searchExtraTopics} from '../data/extraLevels';
+import {getLevelMeta} from '../data/levels';
 import {CLASSES, getSubjectMeta, SUBJECTS} from '../data/subjects';
 import type {ClassLevel, SubjectId} from '../types';
 import {SubjectIcon} from './SubjectIcon';
@@ -8,9 +10,14 @@ import {SubjectIcon} from './SubjectIcon';
 interface SearchViewProps {
   completedLessons: string[];
   onOpenTopic: (topicId: string) => void;
+  onOpenExtraTopic?: (topicId: string) => void;
 }
 
-export const SearchView: React.FC<SearchViewProps> = ({completedLessons, onOpenTopic}) => {
+export const SearchView: React.FC<SearchViewProps> = ({
+  completedLessons,
+  onOpenTopic,
+  onOpenExtraTopic,
+}) => {
   const [query, setQuery] = useState('');
   const [classFilter, setClassFilter] = useState<ClassLevel | 'ALL'>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<SubjectId | 'ALL'>('ALL');
@@ -19,6 +26,11 @@ export const SearchView: React.FC<SearchViewProps> = ({completedLessons, onOpenT
     () => searchTopics(query, classFilter, subjectFilter),
     [query, classFilter, subjectFilter]
   );
+
+  const extraResults = useMemo(() => {
+    if (!query.trim() || classFilter !== 'ALL' || subjectFilter !== 'ALL') return [];
+    return searchExtraTopics(query);
+  }, [query, classFilter, subjectFilter]);
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-8">
@@ -99,18 +111,54 @@ export const SearchView: React.FC<SearchViewProps> = ({completedLessons, onOpenT
 
       {/* Results Count */}
       <p className="text-sm text-slate-600 tabular-nums">
-        Showing <span className="font-semibold text-slate-900">{results.length}</span>{' '}
-        {results.length === 1 ? 'topic' : 'topics'}
+        Showing{' '}
+        <span className="font-semibold text-slate-900">
+          {results.length + extraResults.length}
+        </span>{' '}
+        {results.length + extraResults.length === 1 ? 'topic' : 'topics'}
         {query ? ` matching "${query}"` : ''}
       </p>
 
+      {/* Extra Level Results */}
+      {extraResults.length > 0 && onOpenExtraTopic && (
+        <div className="space-y-2">
+          <h2 className="text-sm font-bold text-slate-700">Other levels</h2>
+          <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden shadow-xs">
+            {extraResults.map((topic) => {
+              const lvl = getLevelMeta(topic.levelId);
+              const subj = getExtraSubjectById(topic.subjectId);
+              const done = completedLessons.includes(topic.id);
+              return (
+                <button
+                  key={topic.id}
+                  onClick={() => onOpenExtraTopic(topic.id)}
+                  className="w-full p-4 sm:p-5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-4 min-h-[72px]"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">
+                      {lvl.title} · {subj?.name ?? 'Lesson'}
+                    </p>
+                    <h3 className="text-base font-bold text-slate-900 truncate">{topic.title}</h3>
+                    <p className="text-sm text-slate-600 line-clamp-1 mt-0.5">{topic.summary}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {done && <CheckCircle2 className="w-5 h-5 text-emerald-700" />}
+                    <ChevronRight className="w-5 h-5 text-slate-400" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Results List */}
-      {results.length === 0 ? (
+      {results.length === 0 && extraResults.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-2">
           <p className="text-base font-bold text-slate-900">No matching topics found</p>
           <p className="text-sm text-slate-600">Try a simpler keyword like "forces", "cell", or "indices".</p>
         </div>
-      ) : (
+      ) : results.length > 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden shadow-xs">
           {results.slice(0, 40).map((topic) => {
             const sMeta = getSubjectMeta(topic.subject);
@@ -141,7 +189,7 @@ export const SearchView: React.FC<SearchViewProps> = ({completedLessons, onOpenT
             );
           })}
         </div>
-      )}
+      ) : null}
     </div>
   );
 };

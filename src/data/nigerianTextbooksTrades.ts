@@ -1,0 +1,1010 @@
+import type {ExtraSubjectTopic} from '../types';
+
+function makeTrade(
+  subjectId: string,
+  items: Array<{
+    title: string;
+    summary: string;
+    term: string;
+    meaning: string;
+    formulaLabel?: string;
+    formulaExpr?: string;
+    notes: string[];
+    problem: string;
+    steps: string[];
+    answer: string;
+    pq: Array<{question: string; answer: string; explanation?: string}>;
+  }>
+): ExtraSubjectTopic[] {
+  return items.map((item, idx) => ({
+    id: `${subjectId}-${idx + 1}`,
+    levelId: 'sss',
+    subjectId,
+    order: idx + 1,
+    title: item.title,
+    summary: item.summary,
+    readMinutes: 6,
+    definitions: [{term: item.term, meaning: item.meaning}],
+    formulas:
+      item.formulaLabel && item.formulaExpr
+        ? [{label: item.formulaLabel, expression: item.formulaExpr}]
+        : [],
+    notes: item.notes,
+    workedExamples: [{problem: item.problem, steps: item.steps, answer: item.answer}],
+    practiceQuestions: item.pq,
+  }));
+}
+
+export const NIGERIAN_TRADE_TOPICS: ExtraSubjectTopic[] = [
+  ...makeTrade('sss-home-mgmt', [
+    {
+      title: 'First Term: Family Resources & Decision Making',
+      summary: 'Manage time, money, energy, and family needs wisely.',
+      term: 'Family Budget',
+      meaning: 'A written plan showing expected family income and how it will be spent.',
+      formulaLabel: 'Savings Formula',
+      formulaExpr: 'Savings = Income − Total Expenditure',
+      notes: [
+        'Human resources include skills, energy, time, and knowledge; non-human resources include money, house, and tools.',
+        'Prioritize needs (food, shelter, school fees) before wants.',
+      ],
+      problem: 'A family earns ₦120,000 and spends ₦95,000. How much is saved?',
+      steps: ['Subtract expenses from income: 120,000 − 95,000.'],
+      answer: '₦25,000',
+      pq: [{question: 'Name two human resources.', answer: 'Time and skill (or energy, knowledge)'}],
+    },
+    {
+      title: 'Second Term: Laundering & Home Care',
+      summary: 'Sort clothes, remove stains safely, and maintain clean rooms.',
+      term: 'Sorting',
+      meaning: 'Separating whites, colored clothes, and heavily soiled items before washing.',
+      notes: [
+        'Wash whites separately to prevent color bleeding.',
+        'Read fabric care labels before ironing or bleaching.',
+      ],
+      problem: 'Why should bright red shirts never be soaked with white uniforms?',
+      steps: ['Excess dye transfers onto white cloth.'],
+      answer: 'To prevent color bleeding onto white fabric.',
+      pq: [{question: 'What removes grease stains safely before washing?', answer: 'Mild detergent or soap applied early'}],
+    },
+    {
+      title: 'Third Term: Consumer Education & Smart Buying',
+      summary: 'Compare quality, expiry dates, and unit prices before buying.',
+      term: 'Wise Consumer',
+      meaning: 'A buyer who checks quality, safety, expiry date, and fair price before paying.',
+      notes: [
+        'Always check NAFDAC registration numbers on packaged foods and cosmetics.',
+        'Keep receipts in case faulty goods need replacement.',
+      ],
+      problem: 'What two checks should you make on canned food?',
+      steps: ['Look for swelling/rust and expiry date.'],
+      answer: 'Check the expiry date and make sure the tin is not swollen or dented.',
+      pq: [{question: 'Why keep a receipt after buying an appliance?', answer: 'As proof of purchase for warranty or returns'}],
+    },
+  ]),
+
+  ...makeTrade('sss-clothing', [
+    {
+      title: 'First Term: Natural & Synthetic Textile Fibres',
+      summary: 'Compare cotton, linen, wool, silk, nylon, and polyester.',
+      term: 'Natural Fibre',
+      meaning: 'Fibre obtained directly from plants (cotton, linen) or animals (wool, silk).',
+      notes: [
+        'Cotton breathes well and suits hot Nigerian weather.',
+        'Synthetic fibres (nylon, polyester) dry fast and resist wrinkling.',
+      ],
+      problem: 'Classify cotton and polyester as natural or synthetic.',
+      steps: ['Cotton grows on plants; polyester is man-made from petrochemicals.'],
+      answer: 'Cotton: Natural | Polyester: Synthetic',
+      pq: [{question: 'Which animal fibre comes from sheep?', answer: 'Wool'}],
+    },
+    {
+      title: 'Second Term: Sewing Equipment & Basic Stitches',
+      summary: 'Know sewing machine parts, temporary vs permanent stitches.',
+      term: 'Basting (Tacking)',
+      meaning: 'Long temporary stitches holding cloth together before permanent sewing.',
+      notes: [
+        'Permanent stitches include running stitch, backstitch, and hemming.',
+        'Oil and dust your sewing machine regularly to keep stitches smooth.',
+      ],
+      problem: 'Which hand stitch is strongest for mending a torn seam?',
+      steps: ['Overlapping loop stitch gives high strength.'],
+      answer: 'Backstitch',
+      pq: [{question: 'Name one temporary stitch.', answer: 'Tacking / basting'}],
+    },
+    {
+      title: 'Third Term: Pattern Drafting & Garment Care',
+      summary: 'Take accurate body measurements and press seams neatly.',
+      term: 'Seam Allowance',
+      meaning: 'Extra fabric width left outside the stitching line (usually 1.5 cm).',
+      notes: [
+        'Always take measurements snugly over light clothing using a flexible tape measure.',
+        'Press seams flat as you sew for a neat professional finish.',
+      ],
+      problem: 'Which tool is used to take chest and waist measurements?',
+      steps: ['Flexible plastic or cloth rule.'],
+      answer: 'Tape measure',
+      pq: [{question: 'Why leave seam allowance when cutting cloth?', answer: 'So fabric can be stitched without shrinking the garment size'}],
+    },
+  ]),
+
+  ...makeTrade('sss-health-ed', [
+    {
+      title: 'First Term: Personal, School & Community Health',
+      summary: 'Maintain sanitation, clean water supply, and disease prevention.',
+      term: 'Immunization',
+      meaning: 'Giving vaccines so the body builds safe immunity against deadly diseases.',
+      notes: [
+        'Childhood vaccines protect against polio, measles, tuberculosis, and yellow fever.',
+        'Proper drainage eliminates mosquito breeding sites.',
+      ],
+      problem: 'Why should gutters around homes stay clear of stagnant water?',
+      steps: ['Mosquitoes lay eggs in still water.'],
+      answer: 'To stop mosquitoes from breeding and reduce malaria.',
+      pq: [{question: 'Name one vaccine-preventable disease.', answer: 'Polio or measles'}],
+    },
+    {
+      title: 'Second Term: Body Systems & Posture',
+      summary: 'Understand circulatory, respiratory, skeletal systems, and good posture.',
+      term: 'Good Posture',
+      meaning: 'Holding the body straight and balanced while sitting, standing, or lifting.',
+      notes: [
+        'Lift heavy items by bending the knees, not curving the back.',
+        'The heart pumps oxygenated blood around the body via arteries.',
+      ],
+      problem: 'Which blood vessel carries blood away from the heart?',
+      steps: ['A for Away = Artery.'],
+      answer: 'Arteries',
+      pq: [{question: 'Which organ purifies air and exchanges oxygen into blood?', answer: 'Lungs'}],
+    },
+    {
+      title: 'Third Term: First Aid & Epidemiology',
+      summary: 'Treat bleeding, fractures, burns, and track disease outbreaks.',
+      term: 'Fracture',
+      meaning: 'A crack or break in a bone needing immobilization before hospital care.',
+      notes: [
+        'Control heavy bleeding with firm direct pressure using clean gauze.',
+        'Epidemic = sudden rise of disease in a community; Pandemic = global spread.',
+      ],
+      problem: 'What is the safest immediate care for a minor kitchen burn?',
+      steps: ['Lower skin temperature quickly with clean cool water.'],
+      answer: 'Run cool clean water over it for 10–15 minutes.',
+      pq: [{question: 'What is a worldwide disease outbreak called?', answer: 'Pandemic'}],
+    },
+  ]),
+
+  ...makeTrade('sss-phys-ed', [
+    {
+      title: 'First Term: Anatomy of Movement & Training',
+      summary: 'Know joints, muscles, aerobic vs anaerobic exercise, and training principles.',
+      term: 'Overload Principle',
+      meaning: 'Gradually increasing exercise difficulty so muscles grow stronger safely.',
+      notes: [
+        'Hinge joints (knee, elbow) move in one plane; ball-and-socket joints (hip, shoulder) rotate widely.',
+        'Always warm up and stretch before high-intensity sprints.',
+      ],
+      problem: 'Give one example of a ball-and-socket joint.',
+      steps: ['Allows movement in all directions.'],
+      answer: 'Shoulder or hip joint',
+      pq: [{question: 'Name one aerobic exercise.', answer: 'Jogging, swimming, or cycling'}],
+    },
+    {
+      title: 'Second Term: Track, Field & Athletics Rules',
+      summary: 'Master baton exchange zones, false starts, and jumping rules.',
+      term: 'Baton Exchange Zone',
+      meaning: 'The 20 m–30 m marked zone where relay runners must pass the baton legally.',
+      notes: [
+        'Shot put must be pushed from the shoulder, never thrown like a ball.',
+        'Stepping past the take-off board in long jump counts as a foul jump.',
+      ],
+      problem: 'In a 4 × 100m relay, how many runners are on one team?',
+      steps: ['4 runners each run 100 m.'],
+      answer: '4 runners',
+      pq: [{question: 'In long jump, stepping past the take-off board is called a:', answer: 'Foul (no jump)'}],
+    },
+    {
+      title: 'Third Term: Team Sports & Officiating',
+      summary: 'Understand rules and officials in football, basketball, and table tennis.',
+      term: 'Sportsmanship',
+      meaning: 'Playing fairly, respecting officials, and accepting wins or losses politely.',
+      notes: [
+        'Basketball puts 5 players per team on court; volleyball puts 6.',
+        'Referees enforce rules fairly to ensure player safety.',
+      ],
+      problem: 'How many players per team are on court in basketball?',
+      steps: ['Standard FIBA rule.'],
+      answer: '5 players',
+      pq: [{question: 'Give one duty of a referee.', answer: 'Enforce game rules fairly and protect players'}],
+    },
+  ]),
+
+  ...makeTrade('sss-book-keeping', [
+    {
+      title: 'First Term: Source Documents & Subsidiary Books',
+      summary: 'Record invoices, receipts, sales day book, and purchases day book.',
+      term: 'Source Document',
+      meaning: 'Original proof of a business transaction, such as an invoice or receipt.',
+      notes: [
+        'Credit sales are entered first in the Sales Day Book.',
+        'Credit purchases go into the Purchases Day Book.',
+      ],
+      problem: 'Which document is sent to a buyer listing goods sold on credit?',
+      steps: ['Issued by seller detailing quantities and prices owed.'],
+      answer: 'Invoice',
+      pq: [{question: 'Which book records small everyday cash expenses?', answer: 'Petty Cash Book'}],
+    },
+    {
+      title: 'Second Term: Three-Column Cash Book & Petty Cash',
+      summary: 'Use Cash, Bank, and Discount columns accurately under the imprest system.',
+      term: 'Imprest System',
+      meaning: 'Topping up petty cash to the exact same fixed float at the start of each period.',
+      notes: [
+        'Cash received goes on the debit side; cash paid goes on the credit side.',
+        'Contra entries move cash directly between Cash and Bank.',
+      ],
+      problem: 'If petty cash float is ₦10,000 and ₦6,500 was spent, how much is reimbursed?',
+      steps: ['Restore back to ₦10,000 by reimbursing exact amount spent.'],
+      answer: '₦6,500',
+      pq: [{question: 'Which column holds discount allowed?', answer: 'Debit side of the three-column cash book'}],
+    },
+    {
+      title: 'Third Term: Bank Reconciliation & Simple Final Accounts',
+      summary: 'Match cash book bank balance against the bank statement.',
+      term: 'Unpresented Cheque',
+      meaning: 'A cheque issued by the business that the payee has not yet cashed at the bank.',
+      notes: [
+        'Add unpresented cheques and subtract uncredited lodgements when reconciling from cash book to bank statement.',
+      ],
+      problem: 'Give one reason why cash book balance differs from bank statement balance.',
+      steps: ['Bank charges or timing differences.'],
+      answer: 'Bank charges, unpresented cheques, or uncredited lodgements.',
+      pq: [{question: 'Which side of the ledger shows cash paid out?', answer: 'Credit side'}],
+    },
+  ]),
+
+  ...makeTrade('sss-office-prac', [
+    {
+      title: 'First Term: Office Organization & Layout',
+      summary: 'Compare open-plan and closed offices and key department roles.',
+      term: 'Open-Plan Office',
+      meaning: 'One large shared workspace with few partition walls for easy teamwork.',
+      notes: [
+        'Advantages of open office: easy supervision, lower rent, faster communication.',
+        'Closed offices offer privacy for confidential meetings.',
+      ],
+      problem: 'State one advantage of an open-plan office.',
+      steps: ['Think of teamwork and cost.'],
+      answer: 'Saves space and makes supervision/teamwork easier.',
+      pq: [{question: 'Which office department handles staff hiring and welfare?', answer: 'Personnel / Human Resources'}],
+    },
+    {
+      title: 'Second Term: Filing Systems & Mail Handling',
+      summary: 'Use alphabetical, numerical, and digital filing to retrieve records fast.',
+      term: 'Filing',
+      meaning: 'Arranging business documents neatly so they can be found quickly when needed.',
+      notes: [
+        'Stamp incoming mail with date received and log it in the mail register.',
+        'Back up digital files regularly to avoid loss.',
+      ],
+      problem: 'Which filing method arranges customer folders from A to Z?',
+      steps: ['Uses customer names in letter order.'],
+      answer: 'Alphabetical filing',
+      pq: [{question: 'Name one book used to record outgoing letters.', answer: 'Despatch / outward mail book'}],
+    },
+    {
+      title: 'Third Term: Business Communication & Office Machines',
+      summary: 'Use memos, minutes, emails, printers, and scanners effectively.',
+      term: 'Minutes of a Meeting',
+      meaning: 'Official written summary of key discussions and decisions taken at a meeting.',
+      notes: [
+        'A memo is a short internal message shared inside one organization.',
+        'Answer office calls politely with your company name and greeting.',
+      ],
+      problem: 'What document records decisions made during a staff meeting?',
+      steps: ['Written by the secretary.'],
+      answer: 'Minutes',
+      pq: [{question: 'What is a short internal written message inside a company called?', answer: 'Memorandum (Memo)'}],
+    },
+  ]),
+
+  ...makeTrade('sss-store-mgmt', [
+    {
+      title: 'First Term: Storekeeping & Inventory Functions',
+      summary: 'Receive, check, store, and issue stock safely without loss.',
+      term: 'Storekeeper',
+      meaning: 'Staff member responsible for safeguarding goods and tracking stock levels.',
+      notes: [
+        'Always inspect deliveries against the purchase order and delivery note.',
+        'Store heavy items on lower shelves for safety.',
+      ],
+      problem: 'Which document arrives with goods listing what the supplier delivered?',
+      steps: ['Checked immediately at the store entrance.'],
+      answer: 'Delivery note / Waybill',
+      pq: [{question: 'Why are fire extinguishers kept in warehouses?', answer: 'For quick safety response against fires'}],
+    },
+    {
+      title: 'Second Term: Stock Valuation (FIFO & LIFO)',
+      summary: 'Value issued inventory clearly using First-In-First-Out rules.',
+      term: 'FIFO (First In, First Out)',
+      meaning: 'Issuing oldest stock first — ideal for perishable food and medicines.',
+      notes: [
+        'Bin cards hang beside storage racks showing exact quantities received and issued.',
+        'Stock-taking physically counts items to detect theft, expiry, or errors.',
+      ],
+      problem: 'Which stock method suits bags of flour or medicines best?',
+      steps: ['Prevents older batches from expiring on shelves.'],
+      answer: 'FIFO (First In, First Out)',
+      pq: [{question: 'What does FIFO stand for?', answer: 'First In, First Out'}],
+    },
+    {
+      title: 'Third Term: Warehouse Safety & Reorder Levels',
+      summary: 'Prevent stock-outs by ordering fresh supplies at the right time.',
+      term: 'Reorder Level',
+      meaning: 'Minimum stock quantity that triggers buying fresh supplies before running out.',
+      notes: [
+        'Keep walkways clear, dry, and well-ventilated.',
+        'Record stock damages and expired goods honestly.',
+      ],
+      problem: 'What happens if a shop forgets to set a reorder level?',
+      steps: ['Shelves empty before supplier delivers.'],
+      answer: 'Stock-out and lost customer sales.',
+      pq: [{question: 'Name one record card kept inside the stock bin.', answer: 'Bin card'}],
+    },
+  ]),
+
+  ...makeTrade('sss-fisheries', [
+    {
+      title: 'First Term: Fish Pond Construction & Types',
+      summary: 'Build earthen, concrete, or tarpaulin ponds for catfish and tilapia.',
+      term: 'Aquaculture',
+      meaning: 'Controlled farming of fish and other aquatic organisms in ponds or tanks.',
+      notes: [
+        'Clay soil holds water well for earthen fish ponds.',
+        'Popular farmed fish in Nigeria: African catfish (Clarias) and tilapia.',
+      ],
+      problem: 'Which soil type is best for digging an earthen fish pond?',
+      steps: ['Needs very low water seepage.'],
+      answer: 'Clay soil',
+      pq: [{question: 'Name one popular fish species farmed in Nigeria.', answer: 'Catfish or tilapia'}],
+    },
+    {
+      title: 'Second Term: Water Quality & Fish Feeding',
+      summary: 'Keep dissolved oxygen high, manage pH, and feed floating pellets correctly.',
+      term: 'Dissolved Oxygen',
+      meaning: 'Oxygen gas mixed inside pond water that fish breathe through their gills.',
+      notes: [
+        'Greenish water often means natural plankton food — avoid overly murky foul water.',
+        'Feed fish calmly at fixed times daily to reduce wasted pellets.',
+      ],
+      problem: 'Why do catfish sometimes gasp at the water surface in the morning?',
+      steps: ['Oxygen level drops overnight.'],
+      answer: 'Low dissolved oxygen in the pond water.',
+      pq: [{question: 'Which organ do fish use to breathe underwater?', answer: 'Gills'}],
+    },
+    {
+      title: 'Third Term: Harvesting & Fish Preservation',
+      summary: 'Harvest gently and preserve fish by smoking, freezing, or drying.',
+      term: 'Smoking',
+      meaning: 'Preserving fish over gentle smoke heat to remove moisture and extend shelf life.',
+      notes: [
+        'Drain ponds smoothly early in the morning when water is cool.',
+        'Clean and chill fresh fish immediately to slow spoilage.',
+      ],
+      problem: 'Name two common ways fish is preserved in Nigerian markets.',
+      steps: ['Think of dried/smoked fish and cold rooms.'],
+      answer: 'Smoking and freezing (or salting/sun-drying)',
+      pq: [{question: 'When is the best time of day to harvest a pond?', answer: 'Early morning when temperatures are cool'}],
+    },
+  ]),
+
+  ...makeTrade('sss-auto-mech', [
+    {
+      title: 'First Term: Four-Stroke Petrol Engine Cycle',
+      summary: 'Understand Intake, Compression, Power, and Exhaust strokes.',
+      term: 'Four-Stroke Cycle',
+      meaning: 'Complete operating cycle of a petrol engine: Intake, Compression, Power, Exhaust.',
+      notes: [
+        'Spark plug ignites the compressed air-fuel mixture during the Power stroke.',
+        'Piston moves up and down inside the cylinder turning the crankshaft.',
+      ],
+      problem: 'Which stroke produces the pushing force that moves the car?',
+      steps: ['Ignited expanding gas pushes piston downward.'],
+      answer: 'Power stroke',
+      pq: [{question: 'List the four strokes in order.', answer: 'Intake, Compression, Power, Exhaust'}],
+    },
+    {
+      title: 'Second Term: Lubrication & Cooling Systems',
+      summary: 'Prevent overheating and wear using engine oil, radiator, and coolant.',
+      term: 'Lubrication',
+      meaning: 'Supplying clean engine oil between moving metal parts to cut friction and heat.',
+      notes: [
+        'Check dipstick oil level regularly when the engine is cool and parked flat.',
+        'Radiator, water pump, and cooling fan keep engine temperature safe.',
+      ],
+      problem: 'What happens if an engine runs with no oil?',
+      steps: ['Metal rubs directly on metal causing extreme heat.'],
+      answer: 'Excessive friction, wear, and engine seizure.',
+      pq: [{question: 'Which gauge/stick checks engine oil level?', answer: 'Dipstick'}],
+    },
+    {
+      title: 'Third Term: Braking, Ignition & Battery Care',
+      summary: 'Keep hydraulic brakes, spark plugs, and 12V batteries reliable.',
+      term: 'Hydraulic Brake',
+      meaning: 'Uses pressurized brake fluid to press pads against discs or shoes against drums.',
+      notes: [
+        'Never open a hot radiator cap with bare hands.',
+        'Check brake fluid and tyre tread depth for road safety.',
+      ],
+      problem: 'Why do car brakes stop working well if air enters the brake fluid line?',
+      steps: ['Unlike liquid fluid, air compresses easily when pedal is pressed.'],
+      answer: 'Air compresses and reduces braking pressure.',
+      pq: [{question: 'What is the typical voltage of a car battery?', answer: '12 Volts (DC)'}],
+    },
+  ]),
+
+  ...makeTrade('sss-basic-elec', [
+    {
+      title: 'First Term: Resistors, Capacitors & Colour Codes',
+      summary: 'Identify passive electronic components and calculate series/parallel values.',
+      term: 'Resistor',
+      meaning: 'Component that limits electric current flow in a circuit (measured in Ohms, Ω).',
+      formulaLabel: 'Ohm’s Law',
+      formulaExpr: 'V = I × R',
+      notes: [
+        'Capacitors store small amounts of electric charge temporarily (measured in Farads).',
+        'Series resistors add up: R_total = R1 + R2.',
+      ],
+      problem: 'Find the current through a 10 Ω resistor connected to a 20 V supply.',
+      steps: ['I = V / R = 20 / 10.'],
+      answer: '2 A',
+      pq: [{question: 'What is the SI unit of capacitance?', answer: 'Farad (F)'}],
+    },
+    {
+      title: 'Second Term: Diodes, LEDs & Rectification',
+      summary: 'Convert AC to DC smoothly using semiconductor diodes.',
+      term: 'Rectification',
+      meaning: 'Converting alternating current (AC) into direct current (DC) using diodes.',
+      notes: [
+        'A diode conducts when forward-biased and blocks current when reverse-biased.',
+        'LED stands for Light Emitting Diode.',
+      ],
+      problem: 'How many diodes are used in a standard full-wave bridge rectifier?',
+      steps: ['Bridge layout uses four diodes.'],
+      answer: '4 diodes',
+      pq: [{question: 'What does LED stand for?', answer: 'Light Emitting Diode'}],
+    },
+    {
+      title: 'Third Term: Transistors & Simple Soldering',
+      summary: 'Use NPN/PNP transistors as switches or amplifiers and solder cleanly.',
+      term: 'Transistor',
+      meaning: 'Three-terminal semiconductor (Base, Collector, Emitter) used to amplify or switch signals.',
+      notes: [
+        'Always ventilate the room when soldering and avoid touching the hot tip.',
+        'Good solder joints look shiny and smooth, not dull or cracked.',
+      ],
+      problem: 'Name the three terminals of a bipolar transistor.',
+      steps: ['B, C, E.'],
+      answer: 'Base, Collector, and Emitter',
+      pq: [{question: 'What alloy is commonly used for soldering electronics?', answer: 'Tin-lead (or lead-free tin) solder'}],
+    },
+  ]),
+
+  ...makeTrade('sss-electrical', [
+    {
+      title: 'First Term: Domestic Wiring & Safety Rules',
+      summary: 'Identify Live, Neutral, and Earth wires and circuit breaker protection.',
+      term: 'Earthing',
+      meaning: 'Connecting metal appliance casings safely to the ground to prevent electric shock.',
+      notes: [
+        'Live (Brown/Red) carries current in; Neutral (Blue/Black) completes the return; Earth (Green/Yellow) protects users.',
+        'Always switch OFF the main breaker before working on any circuit.',
+      ],
+      problem: 'Which wire protects you if a live wire touches a metal pressing iron case?',
+      steps: ['Sends fault current safely into the ground and trips the breaker.'],
+      answer: 'Earth wire (Green/Yellow)',
+      pq: [{question: 'What protects a circuit from sudden overload current?', answer: 'Fuse or Circuit Breaker (MCB)'}],
+    },
+    {
+      title: 'Second Term: Lighting & Socket Outlet Circuits',
+      summary: 'Wire lamps in parallel and understand ring vs radial socket circuits.',
+      term: 'Parallel Circuit',
+      meaning: 'Wiring lamps across the same full voltage so one blown bulb does not switch off others.',
+      notes: [
+        'Home lamps and sockets are always connected in parallel.',
+        'Switches are wired in the LIVE line only.',
+      ],
+      problem: 'Why are house bulbs wired in parallel instead of series?',
+      steps: ['Each gets full mains voltage and works independently.'],
+      answer: 'So each bulb works independently at full brightness.',
+      pq: [{question: 'Which wire must a light switch always break?', answer: 'The Live wire'}],
+    },
+    {
+      title: 'Third Term: Maintenance & Continuity Testing',
+      summary: 'Test cables safely using a multimeter and maintain electric motors.',
+      term: 'Continuity Test',
+      meaning: 'Checking with a meter (power OFF) to confirm a wire has an unbroken path.',
+      notes: [
+        'Replace frayed cables and loose plugs immediately to stop electrical fires.',
+      ],
+      problem: 'Should power be ON or OFF during a continuity test?',
+      steps: ['Ohm/continuity checks require dead circuits.'],
+      answer: 'Power must be completely OFF.',
+      pq: [{question: 'Name one tool used to strip cable insulation safely.', answer: 'Wire stripper'}],
+    },
+  ]),
+
+  ...makeTrade('sss-catering', [
+    {
+      title: 'First Term: Kitchen Hygiene & Food Safety',
+      summary: 'Prevent food poisoning with clean hands, proper storage, and safe temps.',
+      term: 'Cross-Contamination',
+      meaning: 'Transferring harmful germs from raw food (like raw chicken) to cooked ready food.',
+      notes: [
+        'Use separate chopping boards for raw meat and fresh vegetables.',
+        'Tie back hair, wear clean aprons, and cover cuts with waterproof plasters.',
+      ],
+      problem: 'Why should raw meat never sit above cooked salad in a fridge?',
+      steps: ['Raw juices could drip down and contaminate salad.'],
+      answer: 'To prevent cross-contamination from raw meat juices.',
+      pq: [{question: 'Name one symptom of food poisoning.', answer: 'Stomach cramps, vomiting, or diarrhoea'}],
+    },
+    {
+      title: 'Second Term: Menu Planning & Costing',
+      summary: 'Design balanced table d’hôte and à la carte menus for events.',
+      term: 'À la Carte Menu',
+      meaning: 'Menu where every dish is listed and priced separately.',
+      notes: [
+        'Balance color, texture, flavour, and nutrition across starter, main, and dessert.',
+      ],
+      problem: 'Which menu lists each food item with its own separate price?',
+      steps: ['Contrast with set-price table d’hôte.'],
+      answer: 'À la carte menu',
+      pq: [{question: 'What is a polite greeting host’s first duty to guests?', answer: 'Welcome warmly and seat them comfortably'}],
+    },
+    {
+      title: 'Third Term: Baking, Service & Kitchen Safety',
+      summary: 'Control oven heat, yeast fermentation, and handle hot pans safely.',
+      term: 'Raising Agent',
+      meaning: 'Ingredient like yeast or baking powder that makes bread and cakes rise lightly.',
+      notes: [
+        'Use dry oven gloves when lifting hot trays — wet towels transfer steam burns fast.',
+      ],
+      problem: 'Name two common raising agents used in baking.',
+      steps: ['Biological and chemical leaveners.'],
+      answer: 'Yeast and baking powder',
+      pq: [{question: 'Why use dry oven mittens instead of a wet cloth?', answer: 'Steam conducts heat quickly and causes burns'}],
+    },
+  ]),
+
+  ...makeTrade('sss-photography', [
+    {
+      title: 'First Term: Camera Parts & The Exposure Triangle',
+      summary: 'Balance Aperture, Shutter Speed, and ISO for sharp bright photos.',
+      term: 'Exposure Triangle',
+      meaning: 'Three settings controlling photo brightness: Aperture, Shutter Speed, and ISO.',
+      notes: [
+        'Fast shutter speed freezes moving football players; slow shutter blurs motion.',
+        'Lower ISO gives cleaner photos with less grain in bright daylight.',
+      ],
+      problem: 'Which setting freezes fast sports action clearly?',
+      steps: ['Shorter light duration eliminates motion blur.'],
+      answer: 'Fast shutter speed',
+      pq: [{question: 'What does ISO control?', answer: 'Sensor sensitivity to light'}],
+    },
+    {
+      title: 'Second Term: Composition & Natural Lighting',
+      summary: 'Use the Rule of Thirds, leading lines, and golden-hour sunlight.',
+      term: 'Rule of Thirds',
+      meaning: 'Placing the main subject along grid lines rather than dead center for balanced shots.',
+      notes: [
+        'Soft light near sunrise or sunset flatters portraits better than harsh midday sun.',
+      ],
+      problem: 'When is outdoor sunlight softest and warmest for portraits?',
+      steps: ['Early morning or late afternoon ("golden hour").'],
+      answer: 'Early morning or late afternoon',
+      pq: [{question: 'Name one composition guideline.', answer: 'Rule of thirds (or leading lines)'}],
+    },
+    {
+      title: 'Third Term: File Storage & Basic Editing',
+      summary: 'Crop cleanly, balance contrast, and back up photos safely.',
+      term: 'Resolution',
+      meaning: 'Number of pixels forming an image — higher resolution prints sharper.',
+      notes: [
+        'Avoid heavy filters that distort natural skin tones.',
+        'Always ask permission before photographing strangers closely.',
+      ],
+      problem: 'Which common compressed image format works best for sharing online?',
+      steps: ['Standard web photo format.'],
+      answer: 'JPEG (JPG)',
+      pq: [{question: 'Why back up photos on two drives or cloud?', answer: 'To prevent losing memories if a device crashes'}],
+    },
+  ]),
+
+  ...makeTrade('sss-dyeing', [
+    {
+      title: 'First Term: Tie-Dye & Adire Techniques',
+      summary: 'Create circles, spirals, and pleats with clean fabric folding and tying.',
+      term: 'Resist Technique',
+      meaning: 'Blocking dye from certain parts of cloth using tight knots, raffia, or wax.',
+      notes: [
+        'Wash new cotton cloth first to remove factory starch before dyeing.',
+        'Always wear rubber gloves and protective aprons when mixing dye baths.',
+      ],
+      problem: 'Why is cotton washed before dyeing?',
+      steps: ['Factory sizing prevents dye from soaking evenly.'],
+      answer: 'To remove starch so dye absorbs evenly.',
+      pq: [{question: 'What Yoruba resist-dyed cloth uses cassava paste or wax?', answer: 'Adire'}],
+    },
+    {
+      title: 'Second Term: Dyes, Mordants & Safety',
+      summary: 'Fix vibrant colors so finished cloth resists fading during laundry.',
+      term: 'Mordant / Fixative',
+      meaning: 'Chemical (like salt or soda ash) that helps dye bond permanently to fabric fibres.',
+      notes: [
+        'Work in well-ventilated spaces and never taste or inhale dry dye powders.',
+      ],
+      problem: 'Why is caustic soda handled carefully with gloves?',
+      steps: ['Strongly alkaline corrosive chemical.'],
+      answer: 'It can burn skin and damage eyes.',
+      pq: [{question: 'Name one protective item worn during dyeing.', answer: 'Rubber gloves (or apron, goggles)'}],
+    },
+    {
+      title: 'Third Term: Bleaching & Finishing',
+      summary: 'Apply discharge patterns safely and dry dyed fabric out of harsh sun.',
+      term: 'Bleaching',
+      meaning: 'Removing natural or applied color from fabric using mild oxidizing agents.',
+      notes: [
+        'Rinse finished fabrics thoroughly in cold water and dry under shade.',
+      ],
+      problem: 'Where should newly dyed fabric be hung to keep bright colors?',
+      steps: ['Strong direct sun can fade fresh dyes.'],
+      answer: 'In a cool shaded airy place.',
+      pq: [{question: 'What happens if bleach is too strong or left too long?', answer: 'It weakens and tears the cotton cloth'}],
+    },
+  ]),
+
+  ...makeTrade('sss-woodwork', [
+    {
+      title: 'First Term: Timber Growth, Conversion & Seasoning',
+      summary: 'Identify grain defects, conversion cuts, and dry timber evenly.',
+      term: 'Seasoning',
+      meaning: 'Gradually reducing moisture in cut timber so it does not warp or rot.',
+      notes: [
+        'Air seasoning is slow and cheap; kiln seasoning is faster and controlled.',
+        'Common Nigerian hardwoods: iroko, mahogany, mansonia, obeche.',
+      ],
+      problem: 'Name one benefit of seasoning timber before making furniture.',
+      steps: ['Dry wood stays stable and resists fungi.'],
+      answer: 'Prevents warping, cracking, and fungal decay.',
+      pq: [{question: 'Name two seasoning methods.', answer: 'Air seasoning and kiln seasoning'}],
+    },
+    {
+      title: 'Second Term: Woodworking Joints',
+      summary: 'Select dovetail, mortise-and-tenon, and butt joints for strength.',
+      term: 'Mortise and Tenon Joint',
+      meaning: 'Strong interlocking joint commonly used for chair legs and door frames.',
+      notes: [
+        'Dovetail joints resist pulling apart and suit drawer corners.',
+        'Always mark lines carefully with a marking gauge and try square.',
+      ],
+      problem: 'Which joint is famously strong for wooden drawer boxes?',
+      steps: ['Wedge-shaped tails lock against pulling force.'],
+      answer: 'Dovetail joint',
+      pq: [{question: 'Which hand tool smooths flat timber surfaces?', answer: 'Jack plane / smoothing plane'}],
+    },
+    {
+      title: 'Third Term: Adhesives & Wood Finishing',
+      summary: 'Sand progressively, glue clamps firmly, and apply varnish or polish.',
+      term: 'Varnish',
+      meaning: 'Clear protective coating that seals wood grain and gives a smooth shine.',
+      notes: [
+        'Sand along the direction of wood grain to avoid ugly cross-scratches.',
+      ],
+      problem: 'Which direction should you move sandpaper on wood?',
+      steps: ['Follow natural wood fibres.'],
+      answer: 'Along the grain.',
+      pq: [{question: 'What tool holds glued boards tightly while drying?', answer: 'Sash clamp / G-clamp'}],
+    },
+  ]),
+
+  ...makeTrade('sss-metalwork', [
+    {
+      title: 'First Term: Ferrous & Non-Ferrous Metals',
+      summary: 'Compare steel, cast iron, aluminium, copper, and brass properties.',
+      term: 'Alloy',
+      meaning: 'A mixture of two or more metals (e.g., brass = copper + zinc) for better strength.',
+      notes: [
+        'High-carbon steel is hard for cutting tools; mild steel bends and welds easily.',
+        'Copper is chosen for electrical wires because of high conductivity.',
+      ],
+      problem: 'Which two metals mix to form brass?',
+      steps: ['Classic non-ferrous alloy.'],
+      answer: 'Copper and zinc',
+      pq: [{question: 'Which property lets metals be hammered into thin sheets?', answer: 'Malleability'}],
+    },
+    {
+      title: 'Second Term: Bench Work, Filing & Drilling',
+      summary: 'Mark out accurately using scribers, punches, files, and drill presses.',
+      term: 'Centre Punch',
+      meaning: 'Steel punch making a small dimple so a drill bit does not slip off mark.',
+      notes: [
+        'Clamp workpieces tightly inside a bench vice before sawing or drilling.',
+      ],
+      problem: 'Why do machinists punch a tiny dimple before drilling steel?',
+      steps: ['Guides the drill tip accurately.'],
+      answer: 'To stop the drill bit from wandering off centre.',
+      pq: [{question: 'Which saw cuts metal rods on a workbench?', answer: 'Hacksaw'}],
+    },
+    {
+      title: 'Third Term: Heat Treatment & Finishing',
+      summary: 'Understand annealing, hardening, tempering, and rust prevention.',
+      term: 'Annealing',
+      meaning: 'Heating metal and cooling slowly to soften it for easier shaping.',
+      notes: [
+        'Protect iron surfaces with paint, galvanizing, or oil to prevent rust.',
+      ],
+      problem: 'Name one common method to prevent mild steel gates from rusting.',
+      steps: ['Blocks air and moisture.'],
+      answer: 'Painting (or galvanizing)',
+      pq: [{question: 'Does quenching hot steel in water soften or harden it?', answer: 'Hardens it'}],
+    },
+  ]),
+
+  ...makeTrade('sss-building', [
+    {
+      title: 'First Term: Site Clearance & Foundations',
+      summary: 'Set out buildings squarely and choose strip, pad, or raft foundations.',
+      term: 'Foundation',
+      meaning: 'The lower underground structural base carrying the building weight safely to the soil.',
+      notes: [
+        'Use the 3-4-5 triangle method to check square 90° corners when setting out.',
+        'Strip foundations suit standard residential walls on firm soil.',
+      ],
+      problem: 'Which triangle ratio confirms a square 90° corner on a site?',
+      steps: ['3^2 + 4^2 = 5^2 (9 + 16 = 25).'],
+      answer: '3 : 4 : 5 rule',
+      pq: [{question: 'Name two types of foundations.', answer: 'Strip and raft (or pad, pile)'}],
+    },
+    {
+      title: 'Second Term: Concrete, Mortar & Block Laying',
+      summary: 'Mix cement, sand, gravel, and clean water in proper ratios.',
+      term: 'Curing',
+      meaning: 'Keeping fresh concrete moist for days so it gains full design strength.',
+      formulaLabel: 'Common Concrete Mix',
+      formulaExpr: '1 : 2 : 4 (Cement : Sand : Gravel)',
+      notes: [
+        'Mortar is cement + sand + water used to bond sandcrete blocks.',
+        'Use a spirit level and plumb bob to keep walls vertical and straight.',
+      ],
+      problem: 'What tool checks if a newly built wall stands vertically straight?',
+      steps: ['Gravity hangs line perfectly straight down.'],
+      answer: 'Plumb bob (or spirit level)',
+      pq: [{question: 'What are the three dry ingredients in concrete?', answer: 'Cement, sand, and gravel (coarse aggregate)'}],
+    },
+    {
+      title: 'Third Term: Roofing & Drainage',
+      summary: 'Protect interiors from rain with pitched roofs, gutters, and drains.',
+      term: 'Pitched Roof',
+      meaning: 'A sloped roof allowing heavy tropical rain to run off quickly.',
+      notes: [
+        'Slope drainage pipes away from the building so water flows freely.',
+      ],
+      problem: 'Why do most Nigerian houses use sloped (pitched) roofs?',
+      steps: ['Heavy seasonal rainfall.'],
+      answer: 'To drain rainwater quickly and prevent leaks.',
+      pq: [{question: 'Name one common roofing sheet material.', answer: 'Aluminium or corrugated zinc sheet'}],
+    },
+  ]),
+
+  ...makeTrade('sss-painting', [
+    {
+      title: 'First Term: Surface Preparation & Primers',
+      summary: 'Clean, sand, fill cracks, and prime walls before final paint coats.',
+      term: 'Primer',
+      meaning: 'First base coat that seals the wall and helps topcoat paint stick smoothly.',
+      notes: [
+        'Remove dust, peeling paint, and damp stains before opening paint tins.',
+      ],
+      problem: 'Why do painters apply primer before painting bare wood or plaster?',
+      steps: ['Seals porous surface and stops patchy absorption.'],
+      answer: 'To seal the surface and improve topcoat adhesion.',
+      pq: [{question: 'What fills tiny wall cracks before painting?', answer: 'Wall putty / filler'}],
+    },
+    {
+      title: 'Second Term: Paint Types & Application Tools',
+      summary: 'Compare emulsion (water-based) vs gloss (oil-based) paints.',
+      term: 'Emulsion Paint',
+      meaning: 'Water-based wall paint that dries fast with low smell — great for interior walls.',
+      notes: [
+        'Use rollers for wide flat walls and angled brushes for neat corners and trims.',
+      ],
+      problem: 'Which paint type is easier to wash off brushes with clean water?',
+      steps: ['Water-based vs oil-based.'],
+      answer: 'Emulsion paint',
+      pq: [{question: 'Which tool paints large flat ceiling areas fastest?', answer: 'Paint roller'}],
+    },
+    {
+      title: 'Third Term: Color Schemes & Workshop Safety',
+      summary: 'Create calm rooms with matching colors and ensure fresh air while painting.',
+      term: 'Ventilation',
+      meaning: 'Keeping windows open so strong paint fumes leave safely.',
+      notes: [
+        'Wear dust masks when sanding old walls.',
+      ],
+      problem: 'Why should windows stay open when applying oil-based gloss paint?',
+      steps: ['Prevents inhaling harmful solvent fumes.'],
+      answer: 'For safe ventilation and faster drying.',
+      pq: [{question: 'Name one warm color for living rooms.', answer: 'Soft orange, cream-yellow, or warm red'}],
+    },
+  ]),
+
+  ...makeTrade('sss-welding', [
+    {
+      title: 'First Term: Welding Safety & Arc Basics',
+      summary: 'Use dark welding shields, leather gloves, and avoid arc flash eye burns.',
+      term: 'Arc Flash',
+      meaning: 'Painful eye injury caused by looking at bright welding light without a dark shield.',
+      notes: [
+        'Wear welding helmet/goggles, leather apron, gloves, and closed steel-toe boots.',
+        'Never weld near petrol cans or flammable gas leaks.',
+      ],
+      problem: 'Why must a welder wear a dark filter helmet?',
+      steps: ['Protects eyes from UV glare and flying sparks.'],
+      answer: 'To prevent arc eye burns and spark injuries.',
+      pq: [{question: 'Name two safety items used in arc welding.', answer: 'Welding helmet and leather gloves'}],
+    },
+    {
+      title: 'Second Term: Arc vs Oxy-Acetylene Gas Welding',
+      summary: 'Compare electric arc fusion with oxygen-acetylene torch flames.',
+      term: 'Flux Coating',
+      meaning: 'Outer coating on a welding electrode that shields molten metal from oxygen.',
+      notes: [
+        'Chip off brittle slag carefully after each weld bead cools slightly.',
+      ],
+      problem: 'Which gas mixes with acetylene to produce a very hot welding flame?',
+      steps: ['Oxy-acetylene process.'],
+      answer: 'Oxygen',
+      pq: [{question: 'What tool removes slag from a fresh arc weld?', answer: 'Chipping hammer and wire brush'}],
+    },
+    {
+      title: 'Third Term: Welding Joints & Fabrication',
+      summary: 'Lay strong butt, lap, T, and corner joints on gates and frames.',
+      term: 'Butt Joint',
+      meaning: 'Two flat metal pieces placed edge-to-edge in the same plane and welded.',
+      notes: [
+        'Tack-weld corners first to keep frames square before full welding.',
+      ],
+      problem: 'Why do fabricators tack-weld before making long continuous welds?',
+      steps: ['Stops metal warping out of square.'],
+      answer: 'To hold pieces aligned and reduce distortion.',
+      pq: [{question: 'Name two common welded joint types.', answer: 'Butt joint and lap joint (or T-joint)'}],
+    },
+  ]),
+
+  ...makeTrade('sss-printing', [
+    {
+      title: 'First Term: Print Processes & Typography',
+      summary: 'Compare offset, screen, and digital printing plus legible fonts.',
+      term: 'Screen Printing',
+      meaning: 'Pushing ink through a fine mesh stencil — great for T-shirts and posters.',
+      notes: [
+        'Serif fonts suit long book text; bold sans-serif fonts suit signs and headlines.',
+      ],
+      problem: 'Which printing method is most popular for custom school T-shirts?',
+      steps: ['Mesh stencil pushes thick durable ink onto cotton.'],
+      answer: 'Screen printing',
+      pq: [{question: 'What does CMYK stand for?', answer: 'Cyan, Magenta, Yellow, Key (Black)'}],
+    },
+    {
+      title: 'Second Term: Paper Sizes & Layout',
+      summary: 'Work accurately with A4, A3, margins, bleed, and proof reading.',
+      term: 'Proofreading',
+      meaning: 'Checking spelling, grammar, and layout carefully BEFORE printing hundreds of copies.',
+      notes: [
+        'A3 is twice the size of A4; A4 is twice the size of A5.',
+      ],
+      problem: 'Which paper size is larger: A3 or A4?',
+      steps: ['Smaller A-number means larger sheet.'],
+      answer: 'A3',
+      pq: [{question: 'Why always print one test copy first?', answer: 'To spot errors before wasting bulk paper and ink'}],
+    },
+    {
+      title: 'Third Term: Inks, Binding & Press Safety',
+      summary: 'Bind books neatly with stapling, spiral, or glue binding.',
+      term: 'Binding',
+      meaning: 'Joining loose printed pages into a neat book, magazine, or pamphlet.',
+      notes: [
+        'Keep fingers clear of paper guillotine blades and moving rollers.',
+      ],
+      problem: 'Name one common method for binding school handouts.',
+      steps: ['Simple affordable finishes.'],
+      answer: 'Stapling or spiral binding',
+      pq: [{question: 'Give one safety rule when using a paper cutter.', answer: 'Always use the safety guard and keep hands away from the blade'}],
+    },
+  ]),
+
+  ...makeTrade('sss-carpentry', [
+    {
+      title: 'First Term: Roof Trusses & Timber Framing',
+      summary: 'Calculate pitches and assemble rafters, purlins, and ceiling joists.',
+      term: 'Purlin',
+      meaning: 'Horizontal timber member supporting roofing sheets across rafters.',
+      notes: [
+        'Measure twice, cut once — saves expensive wood and reduces mistakes.',
+      ],
+      problem: 'Which horizontal roof timber do corrugated zinc sheets nail directly into?',
+      steps: ['Runs across the rafters horizontally.'],
+      answer: 'Purlin',
+      pq: [{question: 'Explain the rule "Measure twice, cut once."', answer: 'Double-check measurements to avoid cutting wood wrong.'}],
+    },
+    {
+      title: 'Second Term: Doors, Windows & Frames',
+      summary: 'Fit flush doors, panel doors, hinges, and locks accurately.',
+      term: 'Plumb',
+      meaning: 'Perfectly vertical so a door frame hangs without swinging open by itself.',
+      notes: [
+        'Check frame diagonals are equal to ensure perfect rectangular shape.',
+      ],
+      problem: 'What happens if a door frame is not mounted plumb?',
+      steps: ['Door rubs or swings on its own.'],
+      answer: 'The door will stick or swing open/shut by itself.',
+      pq: [{question: 'Which hardware lets a door swing smoothly?', answer: 'Hinges'}],
+    },
+    {
+      title: 'Third Term: Site Safety & Tool Care',
+      summary: 'Sharpen chisels, inspect ladders, and keep nails tidy on site.',
+      term: 'Rip Saw',
+      meaning: 'Handsaw with large teeth designed to cut along the wood grain.',
+      notes: [
+        'Cross-cut saw cuts across the grain; tenon saw makes neat accurate joints.',
+      ],
+      problem: 'Which saw cuts wood across the grain cleanly?',
+      steps: ['Fine knife-like teeth score fibres.'],
+      answer: 'Cross-cut saw',
+      pq: [{question: 'Name one safety habit on a carpentry site.', answer: 'Wear closed boots and keep sharp tools covered'}],
+    },
+  ]),
+
+  ...makeTrade('sss-radio-tv', [
+    {
+      title: 'First Term: AM/FM Signals & Antennas',
+      summary: 'Understand how radio waves carry audio/video signals through antennas.',
+      term: 'Modulation',
+      meaning: 'Loading audio or video information onto a high-frequency carrier wave.',
+      notes: [
+        'FM gives clearer sound with less static noise than AM.',
+        'Antennas capture faint radio waves and pass them into the receiver tuner.',
+      ],
+      problem: 'Which broadcast type usually sounds clearer with less interference: AM or FM?',
+      steps: ['Frequency modulation rejects amplitude noise.'],
+      answer: 'FM (Frequency Modulation)',
+      pq: [{question: 'What does AM stand for?', answer: 'Amplitude Modulation'}],
+    },
+    {
+      title: 'Second Term: Power Supplies & Speakers',
+      summary: 'Convert mains AC into smooth regulated DC for TV and radio circuits.',
+      term: 'Loudspeaker',
+      meaning: 'Transducer turning weak electrical audio signals back into sound waves.',
+      notes: [
+        'Power supply stages: Transformer → Rectifier → Filter Capacitor → Voltage Regulator.',
+      ],
+      problem: 'Which component smooths bumpy rectified DC into steady DC?',
+      steps: ['Stores and releases charge between peaks.'],
+      answer: 'Filter capacitor',
+      pq: [{question: 'What does a loudspeaker convert electrical signals into?', answer: 'Sound waves'}],
+    },
+    {
+      title: 'Third Term: Fault Finding & Safety',
+      summary: 'Check fuses, loose solder joints, and discharge high-voltage capacitors safely.',
+      term: 'Signal Tracing',
+      meaning: 'Checking stage by stage from input to output to isolate a dead component.',
+      notes: [
+        'Always unplug TVs and radios before opening back panels.',
+      ],
+      problem: 'What is the very first simple check when a radio fails to power on?',
+      steps: ['Start at the easiest source first.'],
+      answer: 'Check batteries, wall socket, power cord, and fuse.',
+      pq: [{question: 'Why unplug appliances before inspecting inside?', answer: 'To prevent dangerous electric shock'}],
+    },
+  ]),
+];

@@ -7,12 +7,7 @@ const DEFAULT_STATE: ProgressState = {
   completedLessons: [],
   quizRecords: {},
   recentTopics: [],
-  coins: 0,
-  rewardedLessons: [],
-  rewardedWords: [],
-  unlockedRewards: [],
-  coinHistory: [],
-  lastDailyClaim: null,
+  lastStudyDate: null,
   dailyStreak: 0,
 };
 
@@ -33,26 +28,72 @@ export function getYesterdayKey(): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Update daily study streak safely when a user completes a real study action. */
+export function advanceStudyStreak(
+  lastStudyDate: string | null,
+  dailyStreak: number
+): {lastStudyDate: string; dailyStreak: number} {
+  const today = getTodayKey();
+  if (lastStudyDate === today) {
+    return {lastStudyDate: today, dailyStreak: Math.max(1, dailyStreak)};
+  }
+  const yesterday = getYesterdayKey();
+  const nextStreak = lastStudyDate === yesterday ? dailyStreak + 1 : 1;
+  return {lastStudyDate: today, dailyStreak: nextStreak};
+}
+
 export function loadProgress(): ProgressState {
   try {
+    try {
+      window.localStorage.removeItem('wisdomlearn_dictionary_cache_v1');
+    } catch {
+      // Ignore storage errors
+    }
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return DEFAULT_STATE;
     }
-    const parsed = JSON.parse(raw) as Partial<ProgressState>;
-    return {
-      selectedClass: parsed.selectedClass ?? null,
-      completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
-      quizRecords: parsed.quizRecords && typeof parsed.quizRecords === 'object' ? parsed.quizRecords : {},
-      recentTopics: Array.isArray(parsed.recentTopics) ? parsed.recentTopics : [],
-      coins: typeof parsed.coins === 'number' && Number.isFinite(parsed.coins) ? parsed.coins : 0,
-      rewardedLessons: Array.isArray(parsed.rewardedLessons) ? parsed.rewardedLessons : [],
-      rewardedWords: Array.isArray(parsed.rewardedWords) ? parsed.rewardedWords : [],
-      unlockedRewards: Array.isArray(parsed.unlockedRewards) ? parsed.unlockedRewards : [],
-      coinHistory: Array.isArray(parsed.coinHistory) ? parsed.coinHistory : [],
-      lastDailyClaim: typeof parsed.lastDailyClaim === 'string' ? parsed.lastDailyClaim : null,
-      dailyStreak: typeof parsed.dailyStreak === 'number' ? parsed.dailyStreak : 0,
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const lastStudyDate =
+      typeof parsed.lastStudyDate === 'string'
+        ? parsed.lastStudyDate
+        : typeof parsed.lastDailyClaim === 'string'
+          ? parsed.lastDailyClaim
+          : null;
+
+    const clean: ProgressState = {
+      selectedClass:
+        typeof parsed.selectedClass === 'string'
+          ? (parsed.selectedClass as ClassLevel)
+          : null,
+      completedLessons: Array.isArray(parsed.completedLessons)
+        ? parsed.completedLessons.filter((id): id is string => typeof id === 'string')
+        : [],
+      quizRecords:
+        parsed.quizRecords && typeof parsed.quizRecords === 'object'
+          ? (parsed.quizRecords as Record<string, QuizRecord>)
+          : {},
+      recentTopics: Array.isArray(parsed.recentTopics)
+        ? parsed.recentTopics.filter((id): id is string => typeof id === 'string')
+        : [],
+      lastStudyDate,
+      dailyStreak: typeof parsed.dailyStreak === 'number' && Number.isFinite(parsed.dailyStreak) ? parsed.dailyStreak : 0,
     };
+
+    // Safely strip legacy coin/dictionary fields from localStorage without touching learning progress
+    const hasLegacyFields =
+      'coins' in parsed ||
+      'rewardedLessons' in parsed ||
+      'rewardedWords' in parsed ||
+      'savedWords' in parsed ||
+      'unlockedRewards' in parsed ||
+      'coinHistory' in parsed ||
+      'lastDailyClaim' in parsed;
+    if (hasLegacyFields) {
+      saveProgress(clean);
+    }
+
+    return clean;
   } catch {
     return DEFAULT_STATE;
   }
@@ -76,4 +117,16 @@ export function getBestQuizRecord(
   subject: SubjectId
 ): QuizRecord | undefined {
   return records[makeQuizKey(classLevel, subject)];
+}
+
+export function makeExtraQuizKey(levelId: string, subjectId: string): string {
+  return `level__${levelId}__${subjectId}`;
+}
+
+export function getExtraQuizRecord(
+  records: Record<string, QuizRecord>,
+  levelId: string,
+  subjectId: string
+): QuizRecord | undefined {
+  return records[makeExtraQuizKey(levelId, subjectId)];
 }

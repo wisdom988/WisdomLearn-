@@ -1,9 +1,28 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+function getExtraImageManifestEntries() {
+  const imagesDir = path.resolve(__dirname, 'src/assets/images');
+  if (!fs.existsSync(imagesDir)) {
+    return [];
+  }
+  return fs
+    .readdirSync(imagesDir)
+    .filter((file) => /\.(png|jpe?g|webp|svg|ico)$/i.test(file))
+    .map((file) => {
+      const content = fs.readFileSync(path.join(imagesDir, file));
+      const revision = crypto.createHash('md5').update(content).digest('hex');
+      return {
+        url: `/src/assets/images/${file}`,
+        revision,
+      };
+    });
+}
 
 export default defineConfig(() => {
   return {
@@ -12,44 +31,81 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
-        manifest: {
-          id: '/',
-          name: 'WisdomLearn — Nigerian Study App',
-          short_name: 'WisdomLearn',
-          description: 'Offline-ready JSS1–SS3 Nigerian curriculum lessons, WAEC quizzes, progress tracking, and AI tutor.',
-          theme_color: '#047857',
-          background_color: '#F6F8FB',
-          display: 'standalone',
-          orientation: 'portrait-primary',
-          start_url: '/',
-          scope: '/',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/pwa-maskable-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
-            },
-          ],
-        },
+        filename: 'sw.js',
+        injectRegister: false,
+        manifest: false,
+        includeAssets: [
+          'manifest.webmanifest',
+          'favicon.ico',
+          'favicon-16x16.png',
+          'favicon-32x32.png',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+          'assets/aistudio/WisdomLearn_app_icon_512px_ed7ae686.png',
+        ],
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2}'],
-          navigateFallbackDenylist: [/^\/api/, /^\/ads\.txt$/],
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,webmanifest}'],
+          additionalManifestEntries: getExtraImageManifestEntries(),
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/api/, /^\/ads\.txt$/, /^\/\.well-known\//],
+          maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: ({url}) =>
+                url.pathname.startsWith('/api/') ||
+                url.pathname.startsWith('/.well-known/') ||
+                url.pathname === '/ads.txt',
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: ({sameOrigin, request}) =>
+                sameOrigin && request.destination === 'document',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'wisdomlearn-pages-cache-v2',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: ({sameOrigin, request}) =>
+                sameOrigin && ['image', 'font'].includes(request.destination),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'wisdomlearn-static-cache-v2',
+                expiration: {
+                  maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/(upload|thumb)\.wikimedia\.org\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'wisdomlearn-biography-portraits-v1',
+                expiration: {
+                  maxEntries: 120,
+                  maxAgeSeconds: 60 * 60 * 24 * 90,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

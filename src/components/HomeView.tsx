@@ -1,275 +1,356 @@
-import React from 'react';
-import {ArrowRight, Award, BookOpenCheck, Bot, ChevronRight, CircleHelp, WifiOff} from 'lucide-react';
-import {getTopicById, getTopicsFor, getTotalTopicsCount} from '../data/curriculum';
-import {CLASSES, getClassMeta, getSubjectMeta, SUBJECTS} from '../data/subjects';
-import type {ClassLevel, ProgressState, SubjectId} from '../types';
-import {getBestQuizRecord} from '../utils/storage';
-import {SubjectIcon} from './SubjectIcon';
+import React, {useMemo, useState} from 'react';
+import {
+  ArrowRight,
+  Bot,
+  ChevronRight,
+  CircleHelp,
+  NotebookPen,
+  Search,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import {
+  calculateReadMinutes,
+  getBiographyOfTheDay,
+  TOTAL_BIOGRAPHIES,
+} from '../data/biographies';
+import {getTopicById, searchTopics} from '../data/curriculum';
+import {getExtraSubjectById, getExtraTopicById, searchExtraTopics} from '../data/extraLevels';
+import {getLevelMeta, LEARNING_LEVELS} from '../data/levels';
+import {getSubjectMeta} from '../data/subjects';
+import type {LearningLevelId, ProgressState} from '../types';
+import {LevelIcon} from './LevelIcon';
 
 interface HomeViewProps {
-  selectedClass: ClassLevel | null;
   progress: ProgressState;
   isOnline: boolean;
-  onSelectClass: (cls: ClassLevel) => void;
-  onOpenSubject: (cls: ClassLevel, subject: SubjectId) => void;
+  onOpenLevel: (levelId: LearningLevelId) => void;
   onOpenTopic: (topicId: string) => void;
-  onOpenQuiz: (cls?: ClassLevel, subject?: SubjectId) => void;
+  onOpenExtraTopic: (topicId: string) => void;
+  onOpenQuiz: () => void;
   onOpenTutor: (prefill?: string) => void;
+  onOpenBiographies: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
-  selectedClass,
   progress,
   isOnline,
-  onSelectClass,
-  onOpenSubject,
+  onOpenLevel,
   onOpenTopic,
+  onOpenExtraTopic,
   onOpenQuiz,
   onOpenTutor,
+  onOpenBiographies,
 }) => {
-  const activeClass: ClassLevel = selectedClass ?? 'SS1';
-  const classMeta = getClassMeta(activeClass);
+  const [query, setQuery] = useState('');
+  const trimmed = query.trim();
+  const bioOfTheDay = useMemo(() => getBiographyOfTheDay(), []);
+  const bioMins = useMemo(() => calculateReadMinutes(bioOfTheDay), [bioOfTheDay]);
 
-  const totalForClass = getTotalTopicsCount(activeClass);
-  const completedForClass = progress.completedLessons.filter((id) =>
-    id.toLowerCase().startsWith(activeClass.toLowerCase() + '-')
-  ).length;
-  const classPercent = totalForClass > 0 ? Math.round((completedForClass / totalForClass) * 100) : 0;
+  const matchingLevels = useMemo(() => {
+    if (!trimmed) return [];
+    const q = trimmed.toLowerCase();
+    return LEARNING_LEVELS.filter(
+      (lvl) =>
+        lvl.title.toLowerCase().includes(q) ||
+        lvl.subtitle.toLowerCase().includes(q) ||
+        lvl.description.toLowerCase().includes(q)
+    );
+  }, [trimmed]);
 
-  const classQuizRecords = SUBJECTS.map((s) =>
-    getBestQuizRecord(progress.quizRecords, activeClass, s.id)
-  ).filter((r): r is NonNullable<typeof r> => Boolean(r));
-  const bestQuizAvg =
-    classQuizRecords.length > 0
-      ? Math.round(classQuizRecords.reduce((acc, r) => acc + r.percentage, 0) / classQuizRecords.length)
-      : null;
+  const matchingCoreTopics = useMemo(() => {
+    if (!trimmed) return [];
+    return searchTopics(trimmed).slice(0, 8);
+  }, [trimmed]);
 
-  const recentLessons = progress.recentTopics
-    .map((id) => getTopicById(id))
-    .filter((t): t is NonNullable<typeof t> => Boolean(t))
+  const matchingExtraTopics = useMemo(() => {
+    if (!trimmed) return [];
+    return searchExtraTopics(trimmed).slice(0, 6);
+  }, [trimmed]);
+
+  const totalMatches =
+    matchingLevels.length + matchingCoreTopics.length + matchingExtraTopics.length;
+
+  const recentCoreLessons = progress.recentTopics
+    .map((id) => {
+      const core = getTopicById(id);
+      if (core) return {kind: 'core' as const, topic: core};
+      const extra = getExtraTopicById(id);
+      if (extra) return {kind: 'extra' as const, topic: extra};
+      return null;
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .slice(0, 3);
 
   return (
-    <div className="space-y-8 pb-8">
-      {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-emerald-900 text-white shadow-sm">
-        <div className="grid lg:grid-cols-12 items-stretch">
-          <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
-            <p className="text-sm font-medium text-amber-300">
-              Nigerian Curriculum · JSS 1 to SS 3 · WAEC & BECE
-            </p>
-            <h1 className="mt-2 text-3xl sm:text-4xl lg:text-[42px] font-bold tracking-tight leading-[1.12]">
-              Study smarter, pass with confidence
+    <div className="space-y-6 pb-8">
+      {/* Top Search Section */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-3.5">
+          <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden bg-[#0025D5] shrink-0 shadow-sm">
+            <img
+              src="/assets/aistudio/WisdomLearn_app_icon_512px_ed7ae686.png"
+              alt="WisdomLearn official icon"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              What do you want to learn today?
             </h1>
-            <p className="mt-3 text-base text-emerald-100 max-w-xl leading-relaxed">
-              Complete lesson notes, formulas, worked examples, offline quizzes, and a friendly Nigerian teacher AI tutor — all in one fast study companion.
+            <p className="text-sm text-slate-600 mt-1">
+              Search any topic or tap a level below. Notes and quizzes work offline.
             </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button
-                onClick={() => onOpenQuiz(activeClass)}
-                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-sm flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-              >
-                <CircleHelp className="w-5 h-5" />
-                Start {classMeta.label} Quiz
-              </button>
-              <button
-                onClick={() => onOpenTutor()}
-                className="min-h-[48px] px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
-              >
-                <Bot className="w-5 h-5" />
-                Ask AI Tutor
-              </button>
-            </div>
-            {!isOnline && (
-              <div className="mt-4 flex items-center gap-2 text-xs text-amber-200">
-                <WifiOff className="w-4 h-4 shrink-0" />
-                <span>Offline mode active — all lessons and quizzes work normally.</span>
+          </div>
+        </div>
+
+        <div className="relative">
+          <Search
+            className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search Physics, Maths, Biology, Chemistry, JSS, SSS, BECE, JAMB..."
+            aria-label="Search levels, subjects, and topics"
+            className="w-full min-h-[54px] pl-12 pr-12 rounded-2xl border-2 border-slate-200 bg-white text-slate-900 placeholder:text-slate-400 text-base shadow-xs focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+              className="min-h-[44px] min-w-[44px] absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        {!isOnline && (
+          <div className="flex items-center gap-2 text-xs font-medium text-amber-800">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>You are offline. All saved lessons, notes, and quizzes still work.</span>
+          </div>
+        )}
+
+        {/* Instant Inline Search Results */}
+        {trimmed && (
+          <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+            {totalMatches === 0 ? (
+              <div className="p-6 text-center space-y-1">
+                <p className="text-sm font-bold text-slate-900">
+                  No results found for "{trimmed}"
+                </p>
+                <p className="text-xs text-slate-600">
+                  Try another word like "force", "cell", "algebra", "osmosis", or "fractions".
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {matchingLevels.map((lvl) => (
+                  <button
+                    key={lvl.id}
+                    onClick={() => onOpenLevel(lvl.id)}
+                    className="w-full px-4 py-3.5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 min-h-[56px]"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${lvl.bannerClass}`}
+                      >
+                        <LevelIcon iconKey={lvl.iconKey} className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{lvl.title}</p>
+                        <p className="text-xs text-slate-500 truncate">Level · {lvl.subtitle}</p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                ))}
+
+                {matchingCoreTopics.map((topic) => {
+                  const sMeta = getSubjectMeta(topic.subject);
+                  return (
+                    <button
+                      key={topic.id}
+                      onClick={() => onOpenTopic(topic.id)}
+                      className="w-full px-4 py-3.5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 min-h-[56px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500">
+                          {topic.classLevel} · {sMeta.name} · {topic.term}
+                        </p>
+                        <p className="text-sm font-bold text-slate-900 truncate">{topic.title}</p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+                  );
+                })}
+
+                {matchingExtraTopics.map((topic) => {
+                  const lvl = getLevelMeta(topic.levelId);
+                  const subj = getExtraSubjectById(topic.subjectId);
+                  return (
+                    <button
+                      key={topic.id}
+                      onClick={() => onOpenExtraTopic(topic.id)}
+                      className="w-full px-4 py-3.5 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 min-h-[56px]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500">
+                          {lvl.title} · {subj?.name ?? 'Lesson'}
+                        </p>
+                        <p className="text-sm font-bold text-slate-900 truncate">{topic.title}</p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
-
-          <div className="lg:col-span-5 relative min-h-[200px] lg:min-h-full bg-emerald-800 overflow-hidden">
-            <img
-              src="/src/assets/images/hero_wisdomlearn_1798091466092.jpg"
-              alt="Nigerian secondary school students studying together in a library"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center lg:h-full"
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).style.display = 'none';
-              }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/60 via-transparent to-transparent lg:bg-gradient-to-r lg:from-emerald-900/50 lg:to-transparent" />
-          </div>
-        </div>
+        )}
       </section>
 
-      {/* Step 1: Select Class */}
-      <section aria-labelledby="select-class-heading">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
-          <div>
-            <h2 id="select-class-heading" className="text-xl sm:text-2xl font-bold text-slate-900">
-              Select your class
-            </h2>
-            <p className="text-sm text-slate-600 mt-0.5">
-              {selectedClass
-                ? `Showing subjects and notes for ${classMeta.label} (${classMeta.examFocus}). Tap to switch anytime.`
-                : 'Choose your class below to open your term-by-term subjects and quizzes.'}
-            </p>
-          </div>
-        </div>
+      {/* Big Colorful Level Boxes */}
+      <section aria-labelledby="levels-heading" className="space-y-3.5">
+        <h2 id="levels-heading" className="text-lg sm:text-xl font-bold text-slate-900">
+          Choose your level
+        </h2>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {CLASSES.map((cls) => {
-            const isActive = activeClass === cls.id && selectedClass !== null;
-            const isPreview = selectedClass === null && cls.id === 'SS1';
-            return (
-              <button
-                key={cls.id}
-                onClick={() => onSelectClass(cls.id)}
-                className={`min-h-[68px] rounded-2xl border px-4 py-3 text-left transition-all duration-150 flex flex-col justify-between ${
-                  isActive
-                    ? `${cls.activeBg} shadow-sm scale-[1.01]`
-                    : isPreview
-                    ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                    : `${cls.colorClass}`
-                }`}
-              >
-                <span className="text-lg font-extrabold tracking-tight">{cls.label}</span>
-                <span className={`text-xs ${isActive ? 'text-white/90' : 'text-slate-600'}`}>
-                  {cls.examFocus}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {LEARNING_LEVELS.map((lvl) => (
+            <button
+              key={lvl.id}
+              onClick={() => onOpenLevel(lvl.id)}
+              className={`group rounded-2xl p-4 sm:p-5 text-left shadow-sm transition-all duration-150 active:scale-[0.98] flex flex-col justify-between min-h-[124px] sm:min-h-[138px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${lvl.boxClass}`}
+            >
+              <div className="w-full flex items-start justify-between gap-2">
+                <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
+                  <LevelIcon iconKey={lvl.iconKey} className="w-6 h-6 text-white" />
+                </div>
+                <ChevronRight
+                  className="w-5 h-5 text-white/80 group-hover:translate-x-0.5 transition-transform shrink-0 mt-1"
+                  aria-hidden="true"
+                />
+              </div>
+
+              <div className="mt-4">
+                <span className="block text-lg sm:text-xl font-extrabold tracking-tight leading-tight">
+                  {lvl.title}
                 </span>
-              </button>
-            );
-          })}
+                <span className="block text-xs sm:text-sm text-white/90 mt-1 leading-snug">
+                  {lvl.subtitle}
+                </span>
+              </div>
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Progress Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-y border-slate-200 py-5">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
-            <BookOpenCheck className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-500">Lessons completed ({classMeta.label})</p>
-            <p className="text-xl font-bold text-slate-900 tabular-nums">
-              {completedForClass} / {totalForClass}{' '}
-              <span className="text-sm font-medium text-emerald-700">({classPercent}%)</span>
-            </p>
-          </div>
-        </div>
+      {/* Quick Study Actions */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+        <button
+          onClick={onOpenQuiz}
+          className="min-h-[56px] rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 px-5 py-3.5 font-bold text-sm sm:text-base flex items-center justify-between gap-3 transition-colors"
+        >
+          <span className="inline-flex items-center gap-2.5">
+            <CircleHelp className="w-5 h-5 shrink-0" />
+            Take an offline quiz
+          </span>
+          <ArrowRight className="w-5 h-5 shrink-0" />
+        </button>
 
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-            <Award className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-slate-500">Best quiz average ({classMeta.label})</p>
-            <p className="text-xl font-bold text-slate-900 tabular-nums">
-              {bestQuizAvg !== null ? `${bestQuizAvg}%` : 'Not taken yet'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-center">
-          <div className="flex items-center justify-between text-xs text-slate-600 mb-1.5">
-            <span>{classMeta.label} study progress</span>
-            <span className="font-semibold tabular-nums">{classPercent}%</span>
-          </div>
-          <div className="h-2.5 w-full rounded-full bg-slate-200 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-emerald-600 transition-all duration-300"
-              style={{width: `${classPercent}%`}}
-            />
-          </div>
-          <p className="text-[11px] text-slate-500 mt-1.5">Saved automatically on this device</p>
-        </div>
+        <button
+          onClick={() => onOpenTutor()}
+          className="min-h-[56px] rounded-2xl bg-slate-900 hover:bg-slate-800 text-white px-5 py-3.5 font-bold text-sm sm:text-base flex items-center justify-between gap-3 transition-colors"
+        >
+          <span className="inline-flex items-center gap-2.5">
+            <Bot className="w-5 h-5 shrink-0" />
+            Ask AI Tutor a question
+          </span>
+          <ArrowRight className="w-5 h-5 shrink-0" />
+        </button>
       </section>
 
-      {/* Step 2: Subject Cards */}
-      <section aria-labelledby="subjects-heading">
-        <div className="flex items-end justify-between gap-4 mb-4">
-          <div>
-            <h2 id="subjects-heading" className="text-xl sm:text-2xl font-bold text-slate-900">
-              {classMeta.label} subjects
-            </h2>
-            <p className="text-sm text-slate-600 mt-0.5">
-              Tap any subject to open complete lesson notes, worked examples, and practice questions.
-            </p>
+      {/* Daily Biography Entry Card */}
+      <section>
+        <button
+          type="button"
+          onClick={onOpenBiographies}
+          className="w-full rounded-2xl border border-teal-200 bg-gradient-to-r from-emerald-50 via-teal-50 to-white hover:border-teal-400 p-4 sm:p-5 text-left transition-all flex items-center justify-between gap-4 shadow-xs"
+        >
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0">
+              <NotebookPen className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">
+                Daily Biography · {TOTAL_BIOGRAPHIES} offline stories
+              </p>
+              <p className="text-base sm:text-lg font-extrabold text-slate-900 truncate mt-0.5">
+                Today: {bioOfTheDay.name}
+              </p>
+              <p className="text-xs text-slate-600 truncate">
+                {bioMins} {bioMins === 1 ? 'min' : 'mins'} read · Nigeria &amp; Africa leaders, educators &amp; pioneers
+              </p>
+            </div>
           </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {SUBJECTS.map((subject) => {
-            const topics = getTopicsFor(activeClass, subject.id);
-            const doneCount = topics.filter((t) => progress.completedLessons.includes(t.id)).length;
-            const pct = topics.length > 0 ? Math.round((doneCount / topics.length) * 100) : 0;
-            const quizRecord = getBestQuizRecord(progress.quizRecords, activeClass, subject.id);
-
-            return (
-              <button
-                key={subject.id}
-                onClick={() => onOpenSubject(activeClass, subject.id)}
-                className={`group rounded-2xl border p-5 text-left transition-all duration-150 shadow-xs hover:shadow-md flex flex-col justify-between min-h-[178px] ${subject.cardBg}`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${subject.iconBg} ${subject.iconColor}`}>
-                      <SubjectIcon subject={subject.id} className="w-6 h-6" />
-                    </div>
-                    <ChevronRight className="w-5 h-5 text-slate-400 group-hover:translate-x-0.5 group-hover:text-slate-700 transition-transform" />
-                  </div>
-
-                  <h3 className="mt-4 text-lg font-bold text-slate-900">{subject.name}</h3>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {subject.textbookStyle} · {topics.length} {topics.length === 1 ? 'topic' : 'topics'}
-                  </p>
-                  <p className="mt-2 text-sm text-slate-600 leading-relaxed line-clamp-2">
-                    {subject.description}
-                  </p>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-xs text-slate-600 mb-1.5">
-                    <span className="tabular-nums">
-                      {doneCount}/{topics.length} done
-                    </span>
-                    <span className="tabular-nums font-medium text-slate-700">
-                      {quizRecord ? `Best quiz: ${quizRecord.percentage}%` : `${pct}% read`}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{width: `${pct}%`, backgroundColor: subject.accentHex}}
-                    />
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+          <ChevronRight className="w-5 h-5 text-teal-700 shrink-0" aria-hidden="true" />
+        </button>
       </section>
 
-      {/* Continue Studying (Recent Topics) */}
-      {recentLessons.length > 0 && (
-        <section>
-          <h2 className="text-lg font-bold text-slate-900 mb-3">Continue reading</h2>
+      {/* Continue Reading (Recent Lessons) */}
+      {recentCoreLessons.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-slate-900">Continue reading</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {recentLessons.map((topic) => {
-              const sMeta = getSubjectMeta(topic.subject);
+            {recentCoreLessons.map((item) => {
+              if (item.kind === 'core') {
+                const {topic} = item;
+                const sMeta = getSubjectMeta(topic.subject);
+                const isDone = progress.completedLessons.includes(topic.id);
+                return (
+                  <button
+                    key={topic.id}
+                    onClick={() => onOpenTopic(topic.id)}
+                    className="rounded-xl border border-slate-200 bg-white hover:border-slate-300 p-4 text-left transition-colors flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500">
+                        {topic.classLevel} · {sMeta.shortName} · {topic.term}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-slate-900 truncate">
+                        {topic.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-emerald-700">
+                        {isDone ? 'Completed' : `${topic.readMinutes} min read`}
+                      </p>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                );
+              }
+
+              const {topic} = item;
+              const lvl = getLevelMeta(topic.levelId);
+              const subj = getExtraSubjectById(topic.subjectId);
               const isDone = progress.completedLessons.includes(topic.id);
               return (
                 <button
                   key={topic.id}
-                  onClick={() => onOpenTopic(topic.id)}
+                  onClick={() => onOpenExtraTopic(topic.id)}
                   className="rounded-xl border border-slate-200 bg-white hover:border-slate-300 p-4 text-left transition-colors flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="text-xs text-slate-500">
-                      {topic.classLevel} · {sMeta.shortName} · {topic.term}
+                      {lvl.title} · {subj?.shortName ?? 'Lesson'}
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-slate-900 truncate">{topic.title}</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900 truncate">
+                      {topic.title}
+                    </p>
                     <p className="mt-0.5 text-xs text-emerald-700">
                       {isDone ? 'Completed' : `${topic.readMinutes} min read`}
                     </p>

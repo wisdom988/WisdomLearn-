@@ -1,63 +1,124 @@
 import {useCallback, useEffect, useState} from 'react';
-import {BookA, Bot, CircleHelp, Coins, Home, Info, Search, Share2} from 'lucide-react';
+import {Bot, CircleHelp, Home, Info, Search, Share2} from 'lucide-react';
 import {AboutView} from './components/AboutView';
-import {CoinsView} from './components/CoinsView';
-import {DictionaryView} from './components/DictionaryView';
+import {BiographiesListView} from './components/BiographiesListView';
+import {BiographyDetailView} from './components/BiographyDetailView';
+import {ExtraLessonView} from './components/ExtraLessonView';
+import {ExtraQuizView} from './components/ExtraQuizView';
+import {ExtraTopicsView} from './components/ExtraTopicsView';
 import {HomeView} from './components/HomeView';
+import {PrivacyPolicyView, TermsOfUseView} from './components/LegalPageView';
 import {LessonView} from './components/LessonView';
+import {LevelSubjectsView} from './components/LevelSubjectsView';
+import {MyProgressView} from './components/MyProgressView';
 import {QuizView} from './components/QuizView';
 import {SearchView} from './components/SearchView';
 import {ShareSheet} from './components/ShareSheet';
 import {TopicsView} from './components/TopicsView';
 import {TutorView} from './components/TutorView';
+import {
+  getBiographyById,
+  loadReadBiographies,
+  saveReadBiographies,
+} from './data/biographies';
 import {getTopicById} from './data/curriculum';
-import {COIN_RATES, REWARDS_CATALOG} from './data/rewards';
+import {getExtraTopicById} from './data/extraLevels';
+import {getLevelMeta} from './data/levels';
 import {getClassMeta, getSubjectMeta} from './data/subjects';
 import {useOnlineStatus} from './hooks/usePWAInstall';
-import type {AppRoute, ClassLevel, LessonTopic, ProgressState, SubjectId} from './types';
+import type {
+  AppRoute,
+  ClassLevel,
+  LearningLevelId,
+  LessonTopic,
+  ProgressState,
+  SubjectId,
+} from './types';
 import {
   DEFAULT_APP_SHARE,
   triggerNativeShare,
   type SharePayload,
 } from './utils/share';
 import {
-  getTodayKey,
-  getYesterdayKey,
+  advanceStudyStreak,
   loadProgress,
+  makeExtraQuizKey,
   makeQuizKey,
   saveProgress,
 } from './utils/storage';
+import {clearTutorChat} from './utils/tutorStorage';
 
 const NAV_ITEMS = [
   {id: 'home' as const, label: 'Home', mobileLabel: 'Home', icon: Home},
   {id: 'quiz' as const, label: 'Quiz', mobileLabel: 'Quiz', icon: CircleHelp},
   {id: 'tutor' as const, label: 'AI Tutor', mobileLabel: 'Tutor', icon: Bot},
   {id: 'search' as const, label: 'Search', mobileLabel: 'Search', icon: Search},
-  {id: 'dictionary' as const, label: 'Dictionary', mobileLabel: 'Dict', icon: BookA},
   {id: 'about' as const, label: 'About', mobileLabel: 'About', icon: Info},
 ];
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>({name: 'home'});
+  const [route, setRoute] = useState<AppRoute>(() =>
+    typeof window !== 'undefined' && window.location.hash === '#tutor'
+      ? {name: 'tutor'}
+      : {name: 'home'}
+  );
   const [progress, setProgress] = useState<ProgressState>(() => loadProgress());
+  const [readBiographies, setReadBiographies] = useState<string[]>(() =>
+    loadReadBiographies()
+  );
   const [sharePayload, setSharePayload] = useState<SharePayload | null>(null);
   const [tutorPrefill, setTutorPrefill] = useState<string | undefined>(undefined);
-  const [coinToast, setCoinToast] = useState<string | null>(null);
+  const [showSplash, setShowSplash] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && !window.sessionStorage.getItem('wisdomlearn_splash_seen');
+    } catch {
+      return false;
+    }
+  });
   const isOnline = useOnlineStatus();
 
-  const showToast = useCallback((msg: string) => {
-    setCoinToast(msg);
-    setTimeout(() => {
-      setCoinToast((current) => (current === msg ? null : current));
-    }, 2600);
+  useEffect(() => {
+    if (!showSplash) return;
+    const dismiss = () => {
+      setShowSplash(false);
+      try {
+        window.sessionStorage.setItem('wisdomlearn_splash_seen', '1');
+      } catch {
+        // Ignore sessionStorage errors
+      }
+    };
+    const timer = window.setTimeout(dismiss, 1350);
+    return () => window.clearTimeout(timer);
+  }, [showSplash]);
+
+  const handleDismissSplash = useCallback(() => {
+    setShowSplash(false);
+    try {
+      window.sessionStorage.setItem('wisdomlearn_splash_seen', '1');
+    } catch {
+      // Ignore sessionStorage errors
+    }
   }, []);
 
   useEffect(() => {
     saveProgress(progress);
   }, [progress]);
 
+  useEffect(() => {
+    saveReadBiographies(readBiographies);
+  }, [readBiographies]);
+
   const navigate = useCallback((next: AppRoute) => {
     setRoute(next);
+    try {
+      if (next.name === 'tutor') {
+        window.history.replaceState(null, '', '#tutor');
+      } else if (window.location.hash === '#tutor') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch {
+      // Ignore history API errors
+    }
     window.scrollTo({top: 0, behavior: 'instant' as ScrollBehavior});
   }, []);
 
@@ -65,15 +126,23 @@ export default function App() {
     setProgress((prev) => ({...prev, selectedClass: cls}));
   }, []);
 
-  const handleOpenTopic = useCallback((topicId: string) => {
+  const handleOpenTopic = useCallback((topicId: string, fromLevel?: LearningLevelId) => {
     setProgress((prev) => ({
       ...prev,
       recentTopics: [topicId, ...prev.recentTopics.filter((id) => id !== topicId)].slice(0, 6),
     }));
-    navigate({name: 'lesson', topicId});
+    navigate({name: 'lesson', topicId, fromLevel});
   }, [navigate]);
 
-  const handleToggleComplete = useCallback((topicId: string) => {
+  const handleOpenExtraTopic = useCallback((topicId: string, fromLevel?: LearningLevelId) => {
+    setProgress((prev) => ({
+      ...prev,
+      recentTopics: [topicId, ...prev.recentTopics.filter((id) => id !== topicId)].slice(0, 6),
+    }));
+    navigate({name: 'extra-lesson', topicId, fromLevel});
+  }, [navigate]);
+
+  const handleToggleComplete = useCallback((topicId: string, _customTitle?: string) => {
     setProgress((prev) => {
       const exists = prev.completedLessons.includes(topicId);
       if (exists) {
@@ -82,53 +151,28 @@ export default function App() {
           completedLessons: prev.completedLessons.filter((id) => id !== topicId),
         };
       }
-      const alreadyRewarded = prev.rewardedLessons.includes(topicId);
-      const topicTitle = getTopicById(topicId)?.title ?? 'Lesson';
-      if (!alreadyRewarded) {
-        showToast(`+${COIN_RATES.completeLesson} coins earned for completing a lesson!`);
-      }
+      const streak = advanceStudyStreak(prev.lastStudyDate, prev.dailyStreak);
       return {
         ...prev,
         completedLessons: [...prev.completedLessons, topicId],
-        coins: alreadyRewarded ? prev.coins : prev.coins + COIN_RATES.completeLesson,
-        rewardedLessons: alreadyRewarded ? prev.rewardedLessons : [...prev.rewardedLessons, topicId],
-        coinHistory: alreadyRewarded
-          ? prev.coinHistory
-          : [
-              {
-                id: `lesson-${topicId}-${Date.now()}`,
-                label: `Completed lesson: ${topicTitle}`,
-                amount: COIN_RATES.completeLesson,
-                date: new Date().toISOString(),
-              },
-              ...prev.coinHistory,
-            ].slice(0, 30),
+        lastStudyDate: streak.lastStudyDate,
+        dailyStreak: streak.dailyStreak,
       };
     });
-  }, [showToast]);
+  }, []);
 
   const handleRecordScore = useCallback(
     (cls: ClassLevel, subject: SubjectId, score: number, total: number) => {
       const key = makeQuizKey(cls, subject);
       const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
-      const earned = COIN_RATES.completeQuizBase + score * COIN_RATES.perCorrectAnswer;
-      const sMeta = getSubjectMeta(subject);
-      showToast(`+${earned} coins earned from quiz!`);
       setProgress((prev) => {
         const existing = prev.quizRecords[key];
         const isBetter = !existing || percentage >= existing.percentage;
+        const streak = advanceStudyStreak(prev.lastStudyDate, prev.dailyStreak);
         return {
           ...prev,
-          coins: prev.coins + earned,
-          coinHistory: [
-            {
-              id: `quiz-${key}-${Date.now()}`,
-              label: `Quiz: ${cls} ${sMeta.shortName} (${score}/${total})`,
-              amount: earned,
-              date: new Date().toISOString(),
-            },
-            ...prev.coinHistory,
-          ].slice(0, 30),
+          lastStudyDate: streak.lastStudyDate,
+          dailyStreak: streak.dailyStreak,
           quizRecords: {
             ...prev.quizRecords,
             [key]: {
@@ -142,84 +186,53 @@ export default function App() {
         };
       });
     },
-    [showToast]
+    []
   );
 
-  const handleClaimDaily = useCallback(() => {
-    const today = getTodayKey();
-    const yesterday = getYesterdayKey();
-    setProgress((prev) => {
-      if (prev.lastDailyClaim === today) return prev;
-      const nextStreak = prev.lastDailyClaim === yesterday ? prev.dailyStreak + 1 : 1;
-      showToast(`+${COIN_RATES.dailyCheckIn} daily bonus coins claimed!`);
-      return {
-        ...prev,
-        coins: prev.coins + COIN_RATES.dailyCheckIn,
-        lastDailyClaim: today,
-        dailyStreak: nextStreak,
-        coinHistory: [
-          {
-            id: `daily-${today}`,
-            label: `Daily check-in (Day ${nextStreak})`,
-            amount: COIN_RATES.dailyCheckIn,
-            date: new Date().toISOString(),
+  const handleRecordExtraScore = useCallback(
+    (levelId: LearningLevelId, subjectId: string, _label: string, score: number, total: number) => {
+      const key = makeExtraQuizKey(levelId, subjectId);
+      const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+      setProgress((prev) => {
+        const existing = prev.quizRecords[key];
+        const isBetter = !existing || percentage >= existing.percentage;
+        const streak = advanceStudyStreak(prev.lastStudyDate, prev.dailyStreak);
+        return {
+          ...prev,
+          lastStudyDate: streak.lastStudyDate,
+          dailyStreak: streak.dailyStreak,
+          quizRecords: {
+            ...prev.quizRecords,
+            [key]: {
+              bestScore: isBetter ? score : existing.bestScore,
+              total: isBetter ? total : existing.total,
+              percentage: isBetter ? percentage : existing.percentage,
+              attempts: (existing?.attempts ?? 0) + 1,
+              lastTaken: new Date().toISOString(),
+            },
           },
-          ...prev.coinHistory,
-        ].slice(0, 30),
-      };
+        };
+      });
+    },
+    []
+  );
+
+  const handleToggleReadBiography = useCallback((bioId: string) => {
+    setReadBiographies((prev) => {
+      const alreadyRead = prev.includes(bioId);
+      if (!alreadyRead) {
+        setProgress((p) => {
+          const streak = advanceStudyStreak(p.lastStudyDate, p.dailyStreak);
+          return {
+            ...p,
+            lastStudyDate: streak.lastStudyDate,
+            dailyStreak: streak.dailyStreak,
+          };
+        });
+      }
+      return alreadyRead ? prev.filter((id) => id !== bioId) : [...prev, bioId];
     });
-  }, [showToast]);
-
-  const handleWordSaved = useCallback(
-    (word: string) => {
-      const normalized = word.trim().toLowerCase();
-      setProgress((prev) => {
-        if (prev.rewardedWords.includes(normalized)) return prev;
-        showToast(`+${COIN_RATES.saveDictionaryWord} coins for saving "${normalized}" offline!`);
-        return {
-          ...prev,
-          coins: prev.coins + COIN_RATES.saveDictionaryWord,
-          rewardedWords: [...prev.rewardedWords, normalized],
-          coinHistory: [
-            {
-              id: `word-${normalized}-${Date.now()}`,
-              label: `Saved word: ${normalized}`,
-              amount: COIN_RATES.saveDictionaryWord,
-              date: new Date().toISOString(),
-            },
-            ...prev.coinHistory,
-          ].slice(0, 30),
-        };
-      });
-    },
-    [showToast]
-  );
-
-  const handleUnlockReward = useCallback(
-    (rewardId: string) => {
-      const reward = REWARDS_CATALOG.find((r) => r.id === rewardId);
-      if (!reward) return;
-      setProgress((prev) => {
-        if (prev.unlockedRewards.includes(rewardId) || prev.coins < reward.cost) return prev;
-        showToast(`Unlocked: ${reward.title}!`);
-        return {
-          ...prev,
-          coins: prev.coins - reward.cost,
-          unlockedRewards: [...prev.unlockedRewards, rewardId],
-          coinHistory: [
-            {
-              id: `reward-${rewardId}-${Date.now()}`,
-              label: `Unlocked: ${reward.title}`,
-              amount: -reward.cost,
-              date: new Date().toISOString(),
-            },
-            ...prev.coinHistory,
-          ].slice(0, 30),
-        };
-      });
-    },
-    [showToast]
-  );
+  }, []);
 
   const handleResetProgress = useCallback(() => {
     setProgress({
@@ -227,14 +240,11 @@ export default function App() {
       completedLessons: [],
       quizRecords: {},
       recentTopics: [],
-      coins: 0,
-      rewardedLessons: [],
-      rewardedWords: [],
-      unlockedRewards: [],
-      coinHistory: [],
-      lastDailyClaim: null,
+      lastStudyDate: null,
       dailyStreak: 0,
     });
+    setReadBiographies([]);
+    clearTutorChat();
   }, [progress.selectedClass]);
 
   const openShare = useCallback(async (payload: SharePayload) => {
@@ -286,23 +296,43 @@ export default function App() {
   );
 
   const activeNavId =
-    route.name === 'topics' || route.name === 'lesson' ? 'home' : route.name;
+    route.name === 'level' ||
+    route.name === 'topics' ||
+    route.name === 'lesson' ||
+    route.name === 'extra-topics' ||
+    route.name === 'extra-lesson' ||
+    route.name === 'extra-quiz' ||
+    route.name === 'biographies' ||
+    route.name === 'biography'
+      ? 'home'
+      : route.name === 'privacy' || route.name === 'terms' || route.name === 'progress'
+        ? 'about'
+        : route.name;
 
   const activeClass: ClassLevel = progress.selectedClass ?? 'SS1';
   const activeTopic = route.name === 'lesson' ? getTopicById(route.topicId) : undefined;
+  const activeExtraTopic =
+    route.name === 'extra-lesson' ? getExtraTopicById(route.topicId) : undefined;
+  const activeBiography =
+    route.name === 'biography' ? getBiographyById(route.bioId) : undefined;
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8FB] text-slate-900">
       {/* Top Bar (3-zone contract on desktop, compact 52px on mobile) */}
       <header className="sticky top-0 z-30 h-13 md:h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 pt-safe">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-line brand wordmark */}
+          {/* Zone 1: App icon + single-line brand wordmark */}
           <button
             onClick={() => navigate({name: 'home'})}
-            className="text-xl font-extrabold tracking-tight text-emerald-800 whitespace-nowrap shrink-0 hover:text-emerald-900 transition-colors"
+            className="inline-flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-emerald-800 whitespace-nowrap shrink-0 hover:text-emerald-900 transition-colors"
             style={{fontFamily: 'var(--font-display)'}}
           >
-            WisdomLearn
+            <img
+              src="/assets/aistudio/WisdomLearn_app_icon_512px_ed7ae686.png"
+              alt="WisdomLearn official app icon"
+              className="w-9 h-9 rounded-lg object-contain bg-[#0025D5] shrink-0 shadow-xs"
+            />
+            <span>WisdomLearn</span>
           </button>
 
           {/* Zone 2: Desktop single-line nav links */}
@@ -331,21 +361,8 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Coins beside Share App */}
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => navigate({name: 'coins'})}
-              aria-label={`Coins balance: ${progress.coins}`}
-              className={`min-h-[40px] px-3 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                route.name === 'coins'
-                  ? 'bg-amber-400 border-amber-500 text-slate-950'
-                  : 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
-              }`}
-            >
-              <Coins className="w-4 h-4 text-amber-600" />
-              <span>{progress.coins}</span>
-            </button>
-
+          {/* Zone 3: Share App button only */}
+          <div className="flex items-center shrink-0">
             <button
               onClick={handleShareApp}
               aria-label="Share App"
@@ -362,16 +379,138 @@ export default function App() {
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-24 md:pb-10">
         {route.name === 'home' && (
           <HomeView
-            selectedClass={progress.selectedClass}
             progress={progress}
             isOnline={isOnline}
-            onSelectClass={handleSelectClass}
-            onOpenSubject={(cls, subject) => navigate({name: 'topics', classLevel: cls, subject})}
-            onOpenTopic={handleOpenTopic}
-            onOpenQuiz={(cls, subject) =>
-              navigate({name: 'quiz', classLevel: cls ?? activeClass, subject})
-            }
+            onOpenLevel={(levelId) => navigate({name: 'level', levelId})}
+            onOpenTopic={(topicId) => handleOpenTopic(topicId)}
+            onOpenExtraTopic={handleOpenExtraTopic}
+            onOpenQuiz={() => navigate({name: 'quiz', classLevel: activeClass})}
             onOpenTutor={handleOpenTutor}
+            onOpenBiographies={() => navigate({name: 'biographies'})}
+          />
+        )}
+
+        {route.name === 'biographies' && (
+          <BiographiesListView
+            readBiographies={readBiographies}
+            onBack={() => navigate({name: 'home'})}
+            onOpenBiography={(bioId) => navigate({name: 'biography', bioId})}
+          />
+        )}
+
+        {route.name === 'biography' && activeBiography && (
+          <BiographyDetailView
+            bio={activeBiography}
+            isRead={readBiographies.includes(activeBiography.id)}
+            onBack={() => navigate({name: 'biographies'})}
+            onToggleRead={handleToggleReadBiography}
+            onAskTutor={handleOpenTutor}
+            onShare={({title, text}) => {
+              void openShare({
+                title,
+                text,
+                url: window.location.origin,
+              });
+            }}
+          />
+        )}
+
+        {route.name === 'biography' && !activeBiography && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center">
+            <p className="font-bold text-slate-900">Biography not found</p>
+            <button
+              onClick={() => navigate({name: 'biographies'})}
+              className="mt-4 min-h-[44px] px-5 rounded-xl bg-teal-700 text-white font-semibold text-sm"
+            >
+              Back to Daily Biography
+            </button>
+          </div>
+        )}
+
+        {route.name === 'level' && (
+          <LevelSubjectsView
+            levelId={route.levelId}
+            progress={progress}
+            onBack={() => navigate({name: 'home'})}
+            onSelectClass={handleSelectClass}
+            onOpenCoreSubject={(cls, subject, fromLevel) =>
+              navigate({name: 'topics', classLevel: cls, subject, fromLevel})
+            }
+            onOpenCoreQuiz={(cls) => navigate({name: 'quiz', classLevel: cls})}
+            onOpenExtraSubject={(levelId, subjectId) =>
+              navigate({name: 'extra-topics', levelId, subjectId})
+            }
+            onOpenExtraQuiz={(levelId, subjectId) =>
+              navigate({name: 'extra-quiz', levelId, subjectId})
+            }
+          />
+        )}
+
+        {route.name === 'extra-topics' && (
+          <ExtraTopicsView
+            levelId={route.levelId}
+            subjectId={route.subjectId}
+            progress={progress}
+            onBack={() => navigate({name: 'level', levelId: route.levelId})}
+            onOpenTopic={(topicId) => handleOpenExtraTopic(topicId, route.levelId)}
+            onStartQuiz={(levelId, subjectId) =>
+              navigate({name: 'extra-quiz', levelId, subjectId})
+            }
+          />
+        )}
+
+        {route.name === 'extra-lesson' && activeExtraTopic && (() => {
+          const effectiveLevelId = route.fromLevel ?? activeExtraTopic.levelId;
+          return (
+            <ExtraLessonView
+              topic={activeExtraTopic}
+              displayLevelId={effectiveLevelId}
+              isCompleted={progress.completedLessons.includes(activeExtraTopic.id)}
+              onBack={() =>
+                navigate({
+                  name: 'extra-topics',
+                  levelId: effectiveLevelId,
+                  subjectId: activeExtraTopic.subjectId,
+                })
+              }
+              onToggleComplete={(topicId, title) => handleToggleComplete(topicId, title)}
+              onOpenTopic={(topicId) => handleOpenExtraTopic(topicId, effectiveLevelId)}
+              onStartQuiz={(levelId, subjectId) =>
+                navigate({name: 'extra-quiz', levelId, subjectId})
+              }
+            onAskTutor={handleOpenTutor}
+            onShareTopic={(title, levelTitle, subjectName) => {
+              void openShare({
+                title: `${title} — WisdomLearn`,
+                text: `Study "${title}" (${levelTitle} · ${subjectName}) on WisdomLearn — notes and quizzes work offline!`,
+                url: window.location.origin,
+              });
+            }}
+            />
+          );
+        })()}
+
+        {route.name === 'extra-quiz' && (
+          <ExtraQuizView
+            levelId={route.levelId}
+            subjectId={route.subjectId}
+            progress={progress}
+            onBack={() =>
+              navigate({
+                name: 'extra-topics',
+                levelId: route.levelId,
+                subjectId: route.subjectId,
+              })
+            }
+            onRecordScore={handleRecordExtraScore}
+            onShareScore={(title, score, total) => {
+              const pct = Math.round((score / total) * 100);
+              void openShare({
+                title: 'My WisdomLearn Quiz Score',
+                text: `I just scored ${score}/${total} (${pct}%) on ${title} on WisdomLearn!`,
+                url: window.location.origin,
+              });
+            }}
           />
         )}
 
@@ -380,12 +519,26 @@ export default function App() {
             classLevel={route.classLevel}
             subject={route.subject}
             progress={progress}
-            onBack={() => navigate({name: 'home'})}
+            onBack={() =>
+              route.fromLevel
+                ? navigate({name: 'level', levelId: route.fromLevel})
+                : navigate({name: 'home'})
+            }
+            backLabel={
+              route.fromLevel
+                ? `Back to ${getLevelMeta(route.fromLevel).title}`
+                : 'Back to all levels'
+            }
             onChangeClass={(cls) => {
               handleSelectClass(cls);
-              navigate({name: 'topics', classLevel: cls, subject: route.subject});
+              navigate({
+                name: 'topics',
+                classLevel: cls,
+                subject: route.subject,
+                fromLevel: route.fromLevel,
+              });
             }}
-            onOpenTopic={handleOpenTopic}
+            onOpenTopic={(topicId) => handleOpenTopic(topicId, route.fromLevel)}
             onStartQuiz={(cls, subject) => navigate({name: 'quiz', classLevel: cls, subject})}
           />
         )}
@@ -399,10 +552,11 @@ export default function App() {
                 name: 'topics',
                 classLevel: activeTopic.classLevel,
                 subject: activeTopic.subject,
+                fromLevel: route.fromLevel,
               })
             }
-            onToggleComplete={handleToggleComplete}
-            onOpenTopic={handleOpenTopic}
+            onToggleComplete={(topicId) => handleToggleComplete(topicId)}
+            onOpenTopic={(topicId) => handleOpenTopic(topicId, route.fromLevel)}
             onStartQuiz={(cls, subject) => navigate({name: 'quiz', classLevel: cls, subject})}
             onAskTutor={handleOpenTutor}
             onShareTopic={handleShareTopic}
@@ -443,29 +597,43 @@ export default function App() {
         {route.name === 'search' && (
           <SearchView
             completedLessons={progress.completedLessons}
-            onOpenTopic={handleOpenTopic}
+            onOpenTopic={(topicId) => handleOpenTopic(topicId)}
+            onOpenExtraTopic={handleOpenExtraTopic}
           />
         )}
 
-        {route.name === 'dictionary' && (
-          <DictionaryView isOnline={isOnline} onWordSaved={handleWordSaved} />
-        )}
-
-        {route.name === 'coins' && (
-          <CoinsView
+        {route.name === 'progress' && (
+          <MyProgressView
             progress={progress}
-            onClaimDaily={handleClaimDaily}
-            onUnlockReward={handleUnlockReward}
+            readBiographiesCount={readBiographies.length}
             onNavigateQuiz={() => navigate({name: 'quiz', classLevel: activeClass})}
-            onNavigateDictionary={() => navigate({name: 'dictionary'})}
+            onNavigateBiographies={() => navigate({name: 'biographies'})}
           />
         )}
 
         {route.name === 'about' && (
           <AboutView
             progress={progress}
+            readBiographiesCount={readBiographies.length}
+            onOpenProgress={() => navigate({name: 'progress'})}
             onShareApp={handleShareApp}
             onResetProgress={handleResetProgress}
+            onOpenPrivacy={() => navigate({name: 'privacy'})}
+            onOpenTerms={() => navigate({name: 'terms'})}
+          />
+        )}
+
+        {route.name === 'privacy' && (
+          <PrivacyPolicyView
+            onBack={() => navigate({name: 'about'})}
+            onOpenTerms={() => navigate({name: 'terms'})}
+          />
+        )}
+
+        {route.name === 'terms' && (
+          <TermsOfUseView
+            onBack={() => navigate({name: 'about'})}
+            onOpenPrivacy={() => navigate({name: 'privacy'})}
           />
         )}
       </main>
@@ -483,6 +651,18 @@ export default function App() {
             >
               WhatsApp: 08140529362
             </a>
+            <button onClick={() => navigate({name: 'progress'})} className="hover:text-emerald-800 transition-colors">
+              My Progress
+            </button>
+            <button onClick={() => navigate({name: 'biographies'})} className="hover:text-emerald-800 transition-colors">
+              Daily Biography
+            </button>
+            <button onClick={() => navigate({name: 'privacy'})} className="hover:text-emerald-800 transition-colors">
+              Privacy Policy
+            </button>
+            <button onClick={() => navigate({name: 'terms'})} className="hover:text-emerald-800 transition-colors">
+              Terms of Use
+            </button>
             <button onClick={() => navigate({name: 'about'})} className="hover:text-emerald-800 transition-colors">
               About Me
             </button>
@@ -496,7 +676,7 @@ export default function App() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-6 items-center"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-white/95 backdrop-blur-md border-t border-slate-200 grid grid-cols-5 items-center"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -523,19 +703,39 @@ export default function App() {
         })}
       </nav>
 
-      {/* Coin Toast Notification */}
-      {coinToast && (
-        <div
-          role="status"
-          className="fixed bottom-20 md:bottom-6 right-4 z-50 rounded-xl bg-slate-900 text-white px-4 py-3 text-sm font-semibold shadow-lg inline-flex items-center gap-2"
-        >
-          <Coins className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>{coinToast}</span>
-        </div>
-      )}
-
       {/* Fallback Share Sheet for Desktop / Non-Web-Share Browsers */}
       <ShareSheet payload={sharePayload} onClose={() => setSharePayload(null)} />
+
+      {/* Brief Welcome / Splash Overlay on Initial Session Launch */}
+      {showSplash && (
+        <div
+          role="dialog"
+          aria-label="Welcome to WisdomLearn"
+          onClick={handleDismissSplash}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0025D5] text-white p-6 cursor-pointer"
+        >
+          <div className="flex flex-col items-center text-center space-y-5 max-w-xs">
+            <img
+              src="/assets/aistudio/WisdomLearn_app_icon_512px_ed7ae686.png"
+              alt="WisdomLearn — Learn, Practice, Excel"
+              className="w-44 h-44 sm:w-52 sm:h-52 rounded-3xl object-contain shadow-2xl"
+            />
+            <div className="space-y-1">
+              <p className="text-xl font-extrabold tracking-tight">WisdomLearn</p>
+              <p className="text-xs sm:text-sm text-blue-100">
+                Learn · Practice · Excel — Your Learning Partner
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleDismissSplash}
+              className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm transition-colors"
+            >
+              Start Learning
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

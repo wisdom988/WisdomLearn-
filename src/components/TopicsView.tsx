@@ -11,6 +11,7 @@ interface TopicsViewProps {
   subject: SubjectId;
   progress: ProgressState;
   onBack: () => void;
+  backLabel?: string;
   onChangeClass: (cls: ClassLevel) => void;
   onOpenTopic: (topicId: string) => void;
   onStartQuiz: (cls: ClassLevel, subject: SubjectId) => void;
@@ -21,6 +22,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
   subject,
   progress,
   onBack,
+  backLabel = 'Back to subjects',
   onChangeClass,
   onOpenTopic,
   onStartQuiz,
@@ -40,7 +42,7 @@ export const TopicsView: React.FC<TopicsViewProps> = ({
         className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-slate-700 hover:text-emerald-800 transition-colors"
       >
         <ArrowLeft className="w-4 h-4" />
-        Back to subjects
+        {backLabel}
       </button>
 
       {/* Subject Banner */}

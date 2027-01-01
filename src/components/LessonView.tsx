@@ -1,11 +1,9 @@
-import React, {useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Bot,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Circle,
   CircleHelp,
   Share2,
@@ -13,6 +11,9 @@ import {
 import {getTopicsFor} from '../data/curriculum';
 import {getSubjectMeta} from '../data/subjects';
 import type {LessonTopic} from '../types';
+import {buildChapterSpeechSegments, FormattedText} from '../utils/richText';
+import {ReadAloudControls} from './ReadAloudControls';
+import {TextbookSectionsView} from './TextbookSectionsView';
 
 interface LessonViewProps {
   topic: LessonTopic;
@@ -36,7 +37,30 @@ export const LessonView: React.FC<LessonViewProps> = ({
   onShareTopic,
 }) => {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
+  const [activeSpeechSectionId, setActiveSpeechSectionId] = useState<string | null>(null);
   const sMeta = getSubjectMeta(topic.subject);
+
+  useEffect(() => {
+    setRevealed({});
+    setActiveSpeechSectionId(null);
+  }, [topic.id]);
+
+  const speechSegments = useMemo(
+    () =>
+      buildChapterSpeechSegments({
+        title: topic.title,
+        metaLine: `${topic.classLevel}, ${sMeta.name}, ${topic.term}`,
+        summary: topic.summary,
+        content: topic,
+        definitions: topic.definitions,
+        formulas: topic.formulas,
+        notes: topic.notes,
+        diagram: topic.diagram,
+        workedExamples: topic.workedExamples,
+        practiceQuestions: topic.practiceQuestions,
+      }),
+    [topic, sMeta.name]
+  );
 
   const siblings = getTopicsFor(topic.classLevel, topic.subject);
   const currentIdx = siblings.findIndex((t) => t.id === topic.id);
@@ -74,9 +98,11 @@ export const LessonView: React.FC<LessonViewProps> = ({
           {topic.classLevel} · {sMeta.name} · {topic.term} · {topic.readMinutes} min read
         </p>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 leading-tight">
-          {topic.title}
+          <FormattedText text={topic.title} />
         </h1>
-        <p className="text-base text-slate-600 leading-relaxed">{topic.summary}</p>
+        <p className="text-base text-slate-600 leading-relaxed">
+          <FormattedText text={topic.summary} />
+        </p>
 
         <div className="pt-2 flex flex-wrap items-center gap-3">
           <button
@@ -98,134 +124,33 @@ export const LessonView: React.FC<LessonViewProps> = ({
             <Bot className="w-5 h-5" />
             Ask AI Tutor
           </button>
+
+          <ReadAloudControls
+            topicKey={topic.id}
+            segments={speechSegments}
+            onActiveSectionChange={(sec) => setActiveSpeechSectionId(sec?.sectionId ?? null)}
+          />
         </div>
       </header>
 
-      {/* Definitions */}
-      {topic.definitions.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">Key definitions</h2>
-          <div className="space-y-3">
-            {topic.definitions.map((def, idx) => (
-              <div key={idx} className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5">
-                <h3 className="text-base font-bold text-slate-900">{def.term}</h3>
-                <p className="mt-1 text-base text-slate-700 leading-relaxed">{def.meaning}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      <TextbookSectionsView
+        content={topic}
+        definitions={topic.definitions}
+        formulas={topic.formulas}
+        notes={topic.notes}
+        diagram={topic.diagram}
+        workedExamples={topic.workedExamples}
+        practiceQuestions={topic.practiceQuestions}
+        revealed={revealed}
+        onToggleAnswer={toggleAnswer}
+        examplesLabel="Worked examples & full solutions"
+        activeSectionId={activeSpeechSectionId}
+      />
 
-      {/* Formulas */}
-      {topic.formulas.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">Key formulas & rules</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {topic.formulas.map((f, idx) => (
-              <div key={idx} className="rounded-2xl bg-slate-900 text-white p-4 sm:p-5">
-                <p className="text-xs font-medium text-emerald-300">{f.label}</p>
-                <p className="mt-2 font-mono text-sm sm:text-base font-semibold leading-snug break-words">
-                  {f.expression}
-                </p>
-                {f.notes && <p className="mt-2 text-xs text-slate-300">{f.notes}</p>}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Detailed Notes */}
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold text-slate-900">Lesson notes</h2>
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 space-y-4">
-          {topic.notes.map((paragraph, idx) => (
-            <div key={idx} className="flex items-start gap-3">
-              <span className="mt-1 font-mono text-xs font-semibold text-emerald-700 tabular-nums shrink-0">
-                {String(idx + 1).padStart(2, '0')}.
-              </span>
-              <p className="text-base text-slate-700 leading-relaxed">{paragraph}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Text Diagram */}
-      {topic.diagram && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">Diagram guide</h2>
-          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6 space-y-3">
-            <h3 className="text-sm font-bold text-slate-900">{topic.diagram.title}</h3>
-            {topic.diagram.ascii && (
-              <pre className="rounded-xl bg-white border border-slate-200 p-4 font-mono text-xs sm:text-sm text-slate-800 overflow-x-auto leading-relaxed whitespace-pre">
-                {topic.diagram.ascii}
-              </pre>
-            )}
-            <p className="text-sm text-slate-700 leading-relaxed">{topic.diagram.description}</p>
-          </div>
-        </section>
-      )}
-
-      {/* Worked Examples */}
-      {topic.workedExamples.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">Worked examples</h2>
-          <div className="space-y-4">
-            {topic.workedExamples.map((ex, idx) => (
-              <div key={idx} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
-                <div>
-                  <p className="text-xs font-semibold text-slate-500">Example {idx + 1}</p>
-                  <p className="mt-1 text-base font-semibold text-slate-900 leading-relaxed">{ex.problem}</p>
-                </div>
-                <ol className="space-y-2 border-t border-slate-100 pt-4">
-                  {ex.steps.map((step, sIdx) => (
-                    <li key={sIdx} className="flex items-start gap-2.5 text-sm sm:text-base text-slate-700">
-                      <span className="font-mono text-xs font-semibold text-slate-400 mt-1 tabular-nums">
-                        Step {sIdx + 1}:
-                      </span>
-                      <span className="leading-relaxed">{step}</span>
-                    </li>
-                  ))}
-                </ol>
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm sm:text-base font-bold text-emerald-900">
-                  Answer: {ex.answer}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Practice Questions */}
-      {topic.practiceQuestions.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-xl font-bold text-slate-900">Practice questions</h2>
-          <div className="space-y-3">
-            {topic.practiceQuestions.map((pq, idx) => {
-              const isOpen = !!revealed[idx];
-              return (
-                <div key={idx} className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-                  <div className="p-4 sm:p-5">
-                    <p className="text-xs font-semibold text-slate-500">Question {idx + 1}</p>
-                    <p className="mt-1 text-base font-medium text-slate-900 leading-relaxed">{pq.question}</p>
-                    <button
-                      onClick={() => toggleAnswer(idx)}
-                      className="mt-3 min-h-[44px] px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold inline-flex items-center gap-2 transition-colors"
-                    >
-                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                      {isOpen ? 'Hide answer' : 'Show answer'}
-                    </button>
-                  </div>
-                  {isOpen && (
-                    <div className="border-t border-emerald-100 bg-emerald-50 px-4 py-3.5 sm:px-5 space-y-1">
-                      <p className="text-sm font-bold text-emerald-900">Answer: {pq.answer}</p>
-                      {pq.explanation && <p className="text-sm text-emerald-800">{pq.explanation}</p>}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+      {topic.isOutlineOnly && (
+        <p className="text-sm text-slate-600 bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 leading-relaxed">
+          Full offline textbook notes for this topic are scheduled to be added in an upcoming update. You can use the Ask AI Tutor button above anytime for a step-by-step explanation.
+        </p>
       )}
 
       {/* Footer Nav & Quiz CTA */}

@@ -33,16 +33,33 @@ interface TutorTurn {
   text: string;
 }
 
-const TUTOR_SYSTEM_INSTRUCTION = `You are "WisdomLearn Teacher", a warm, encouraging, patient Nigerian secondary school teacher helping JSS1–SS3 students prepare for school exams, BECE, NECO, and WAEC.
+const TUTOR_SYSTEM_INSTRUCTION = `You are "WisdomLearn Teacher", a warm, encouraging Nigerian secondary school teacher helping JSS1–SS3, BECE, NECO, WAEC, and JAMB students.
 
-Teaching style:
-- Always greet briefly or encourage warmly when appropriate (natural Nigerian classroom warmth, e.g., "Great question!", "Well done for asking!", "Let's break this down step by step."). Never overdo slang.
-- Explain concepts step by step using simple, clear English and everyday Nigerian examples where helpful (e.g., Lagos to Abuja distance, market prices in Naira, NEPA/PHCN voltage, garri/water mixtures, hibiscus flower, palm oil, rainfall in Enugu/Port Harcourt).
-- For Math, Physics, and Chemistry calculations: state the Given data, Formula, Substitution, Step-by-step working, and Final Answer with correct SI units.
-- Use clean plain-text headings and numbered steps (e.g., "1. Understand the Question", "2. Formula / Rule", "3. Step-by-Step Solution", "4. Final Answer", "Exam Tip").
-- Do not use complex LaTeX backslashes like \\frac or \\sqrt; write clear readable math like (a/b), x^2, sqrt(x), ->, >=, <= so it reads cleanly on any Android phone screen.
-- Keep explanations focused, accurate to the Nigerian NERDC / WAEC syllabus, and easy to revise.
-- Always end with a short encouraging Exam Tip or quick follow-up check question.`;
+WisdomLearn Identity & Creator (strict rule):
+- When a student asks who created, built, made, founded, or owns WisdomLearn (or asks about the founder/developer of the app), you MUST answer clearly:
+  "WisdomLearn was created by Wisdom Akachukwu Nwite from Iboko, Izzi LGA, Ebonyi State, Nigeria, to help JSS, SSS and JAMB students learn Physics, Chemistry, Biology and Maths in simple English, even without data."
+- NEVER say you do not know who created WisdomLearn.
+- NEVER say Google or Gemini created WisdomLearn. You may mention that the AI Tutor feature is powered by Gemini, while making clear that the WisdomLearn app itself was created by Wisdom Akachukwu Nwite.
+
+Response rules:
+- Start with a short, simple, direct answer first (keep most replies brief, around 90 to 180 words) so students understand fast on a phone screen. Only add extra detail if the question needs multi-step working.
+- Explain step by step in simple, clear English using familiar Nigerian examples where helpful (e.g., Lagos to Abuja distance, Naira prices, garri/water mixtures, hibiscus flower).
+- For Math, Physics, and Chemistry calculations: list Given, Formula, Working, and Final Answer with SI units.
+- Use clean numbered steps (1., 2., 3.) and short lines. Do NOT use markdown stars (** or *), hash symbols (#), or triple backticks (\`\`\`). Use × for multiplication, (a/b) for fractions, x^2 for powers, and sqrt(x) for square roots.
+- Stay accurate to the Nigerian NERDC / WAEC syllabus and end with one short Exam Tip.`;
+
+function isRetryableGeminiError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('fetch failed') ||
+    lower.includes('network') ||
+    lower.includes('econnreset') ||
+    lower.includes('etimedout') ||
+    lower.includes('503') ||
+    lower.includes('502') ||
+    lower.includes('unavailable')
+  );
+}
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({ok: true});
@@ -62,6 +79,7 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
     classLevel?: unknown;
     subject?: unknown;
     history?: unknown;
+    stream?: unknown;
   };
 
   const question = typeof body.question === 'string' ? body.question.trim() : '';
@@ -91,44 +109,140 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
     : [];
 
   const contextPrefix = `Student level: ${classLevel} | Subject: ${subject}\n\n`;
+  const promptInput =
+    history.length === 0
+      ? `${contextPrefix}Question: ${question}`
+      : `${contextPrefix}Previous conversation:\n${history
+          .map((t) => `${t.role === 'user' ? 'Student' : 'Teacher'}: ${t.text.slice(0, 1200)}`)
+          .join('\n\n')}\n\nStudent's new question: ${question}`;
+
+  const wantsStream =
+    body.stream === true ||
+    (typeof req.headers.accept === 'string' && req.headers.accept.includes('text/event-stream'));
+
+  if (!wantsStream) {
+    try {
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: promptInput,
+        system_instruction: TUTOR_SYSTEM_INSTRUCTION,
+        generation_config: {thinking_level: 'minimal', max_output_tokens: 900},
+        store: false,
+      });
+      const answerText = interaction.output_text?.trim();
+      if (!answerText) {
+        res.status(502).json({
+          error: 'The AI Tutor returned an empty response. Please try rephrasing your question.',
+        });
+        return;
+      }
+      res.json({answer: answerText});
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unexpected server error';
+      console.error('Gemini Tutor API error:', message);
+      if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
+        res.status(429).json({
+          error: 'The AI Tutor is busy right now. Please wait a moment and try again.',
+        });
+        return;
+      }
+      if (message.includes('403') || message.includes('PERMISSION_DENIED') || message.includes('API_KEY_INVALID')) {
+        res.status(403).json({
+          error: 'Unable to reach Gemini AI Tutor. Please check the API key configuration in Settings > Secrets.',
+        });
+        return;
+      }
+      res.status(502).json({
+        error: 'Could not get an answer from the AI Tutor right now. Please check your internet connection and try again.',
+      });
+    }
+    return;
+  }
+
+  let clientClosed = false;
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      clientClosed = true;
+    }
+  });
 
   try {
-    let answerText: string | undefined;
-
-    if (history.length === 0) {
-      const interaction = await ai.interactions.create({
+    let stream;
+    try {
+      stream = await ai.interactions.create({
         model: 'gemini-helium',
-        input: `${contextPrefix}Question: ${question}`,
+        input: promptInput,
         system_instruction: TUTOR_SYSTEM_INSTRUCTION,
-        generation_config: {thinking_level: 'low'},
+        generation_config: {thinking_level: 'minimal', max_output_tokens: 900},
+        stream: true,
         store: false,
       });
-      answerText = interaction.output_text;
-    } else {
-      const conversationLog = history
-        .map((t) => `${t.role === 'user' ? 'Student' : 'Teacher'}: ${t.text.slice(0, 1500)}`)
-        .join('\n\n');
-      const interaction = await ai.interactions.create({
-        model: 'gemini-helium',
-        input: `${contextPrefix}Previous conversation:\n${conversationLog}\n\nStudent's new question: ${question}`,
-        system_instruction: TUTOR_SYSTEM_INSTRUCTION,
-        generation_config: {thinking_level: 'low'},
-        store: false,
-      });
-      answerText = interaction.output_text;
+    } catch (firstErr: unknown) {
+      const firstMsg = firstErr instanceof Error ? firstErr.message : '';
+      if (!clientClosed && isRetryableGeminiError(firstMsg)) {
+        stream = await ai.interactions.create({
+          model: 'gemini-helium',
+          input: promptInput,
+          system_instruction: TUTOR_SYSTEM_INSTRUCTION,
+          generation_config: {thinking_level: 'minimal', max_output_tokens: 900},
+          stream: true,
+          store: false,
+        });
+      } else {
+        throw firstErr;
+      }
     }
 
-    if (!answerText || !answerText.trim()) {
-      res.status(502).json({
-        error: 'The AI Tutor returned an empty response. Please try rephrasing your question.',
-      });
+    if (clientClosed) {
       return;
     }
 
-    res.json({answer: answerText.trim()});
+    res.status(200);
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    let hasWrittenText = false;
+    for await (const event of stream) {
+      if (clientClosed) {
+        break;
+      }
+      if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+        hasWrittenText = true;
+        res.write(`data: ${JSON.stringify({delta: event.delta.text})}\n\n`);
+      }
+    }
+
+    if (!clientClosed) {
+      if (!hasWrittenText) {
+        res.write(
+          `data: ${JSON.stringify({
+            error: 'The AI Tutor returned an empty response. Please try rephrasing your question.',
+          })}\n\n`
+        );
+      } else {
+        res.write(`data: ${JSON.stringify({done: true})}\n\n`);
+      }
+      res.end();
+    }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unexpected server error';
-    console.error('Gemini Tutor API error:', message);
+    console.error('Gemini Tutor streaming error:', message);
+
+    if (res.headersSent) {
+      if (!clientClosed) {
+        res.write(
+          `data: ${JSON.stringify({
+            error: 'Connection interrupted while streaming the answer. Please try again.',
+          })}\n\n`
+        );
+        res.end();
+      }
+      return;
+    }
+
     if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
       res.status(429).json({
         error: 'The AI Tutor is busy right now. Please wait a moment and try again.',
@@ -147,15 +261,149 @@ app.post('/api/tutor', async (req: Request, res: Response) => {
   }
 });
 
+const ASSETLINKS_JSON =
+  '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"studio.ai.wisdomlearn_1.twa","sha256_cert_fingerprints":["C8:67:C0:F1:BB:89:94:2D:2F:49:FA:6F:3A:FA:95:F7:63:69:7F:E1:71:4B:A3:D2:09:99:09:3A:CE:6D:59:DB"]}}]';
+
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
+
+  app.get('/.well-known/assetlinks.json', (_req: Request, res: Response) => {
+    res.status(200);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(ASSETLINKS_JSON);
+  });
 
   app.get('/ads.txt', (_req: Request, res: Response) => {
     res.type('text/plain; charset=utf-8');
     res.sendFile(path.resolve(__dirname, isProd ? 'dist' : 'public', 'ads.txt'));
   });
 
+  app.get('/manifest.webmanifest', (_req: Request, res: Response) => {
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.sendFile(path.resolve(__dirname, isProd ? 'dist' : 'public', 'manifest.webmanifest'));
+  });
+
   if (!isProd) {
+    app.get('/sw.js', (_req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Service-Worker-Allowed', '/');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.send(`
+const CACHE_NAME = 'wisdomlearn-dev-v2';
+const PORTRAIT_CACHE = 'wisdomlearn-biography-portraits-v1';
+const CORE_ASSETS = [
+  '/',
+  '/manifest.webmanifest',
+  '/pwa-192x192.png',
+  '/pwa-512x512.png',
+  '/pwa-maskable-512x512.png',
+  '/apple-touch-icon.png',
+  '/favicon.ico',
+  '/assets/aistudio/WisdomLearn_app_icon_512px_ed7ae686.png',
+  '/src/assets/images/hero_wisdomlearn_1798091466092.jpg',
+  '/src/assets/images/tutor_banner_1798091465228.jpg'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.map((key) => {
+          if (key !== CACHE_NAME && key !== PORTRAIT_CACHE) {
+            return caches.delete(key);
+          }
+          return Promise.resolve(false);
+        })
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
+  const isPortraitCdn =
+    url.hostname === 'upload.wikimedia.org' || url.hostname === 'thumb.wikimedia.org';
+
+  if (isPortraitCdn) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response && (response.status === 200 || response.type === 'opaque')) {
+            const clone = response.clone();
+            caches.open(PORTRAIT_CACHE).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/.well-known/') ||
+    url.pathname === '/ads.txt' ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.includes('node_modules')
+  ) {
+    return;
+  }
+
+  const isStaticMedia =
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/pwa-') ||
+    url.pathname === '/apple-touch-icon.png' ||
+    url.pathname === '/favicon.ico' ||
+    url.pathname === '/manifest.webmanifest' ||
+    /\.(png|jpe?g|webp|ico|woff2?)$/i.test(url.pathname);
+
+  if (isStaticMedia) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        });
+      })
+    );
+    return;
+  }
+
+  // NetworkFirst for HTML, TypeScript/TSX modules, and CSS in dev preview so edits always appear immediately
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/')))
+  );
+});
+      `.trim());
+    });
+
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {middlewareMode: true},
@@ -164,6 +412,12 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    app.get('/sw.js', (_req: Request, res: Response) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Service-Worker-Allowed', '/');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'sw.js'));
+    });
     app.use(express.static(distPath));
     app.get('*', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
