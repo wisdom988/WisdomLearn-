@@ -1,3 +1,5 @@
+import {isNativeCapacitorApp} from './capacitor';
+
 export interface SpeechSegment {
   sectionId: string;
   sectionLabel: string;
@@ -226,14 +228,15 @@ export function formatVoiceLabel(voice: SpeechSynthesisVoice | null): string {
 
 export function isSpeechSynthesisSupported(): boolean {
   return (
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof window.SpeechSynthesisUtterance !== 'undefined'
+    isNativeCapacitorApp() ||
+    (typeof window !== 'undefined' &&
+      'speechSynthesis' in window &&
+      typeof window.SpeechSynthesisUtterance !== 'undefined')
   );
 }
 
 export function getDeviceVoices(): SpeechSynthesisVoice[] {
-  if (!isSpeechSynthesisSupported()) return [];
+  if (!isSpeechSynthesisSupported() || isNativeCapacitorApp()) return [];
   try {
     return window.speechSynthesis.getVoices() || [];
   } catch {
@@ -242,7 +245,7 @@ export function getDeviceVoices(): SpeechSynthesisVoice[] {
 }
 
 export function subscribeSpeechVoices(onVoicesChanged: () => void): () => void {
-  if (!isSpeechSynthesisSupported()) {
+  if (!isSpeechSynthesisSupported() || isNativeCapacitorApp()) {
     return () => {};
   }
   const synth = window.speechSynthesis;

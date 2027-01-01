@@ -1,5 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
+import {TextToSpeech} from '@capacitor-community/text-to-speech';
 import {Pause, Play, Square, Volume2} from 'lucide-react';
+import {isNativeCapacitorApp} from '../utils/capacitor';
 import {
   DEFAULT_SPEECH_PITCH,
   formatVoiceLabel,
@@ -101,7 +103,11 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
     runIdRef.current += 1;
     currentIndexRef.current = 0;
     statusRef.current = 'idle';
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    if (isNativeCapacitorApp()) {
+      void TextToSpeech.stop().catch(() => {
+        setUnavailableMsg('Unable to stop Read Aloud on this device.');
+      });
+    } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
       } catch {
@@ -123,37 +129,23 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
     const list = segmentsRef.current;
     if (!list.length) return;
 
-    const synth = window.speechSynthesis;
     runIdRef.current += 1;
     const activeRunId = runIdRef.current;
-    try {
-      synth.cancel();
-    } catch {
-      // Ignore cancel errors
-    }
 
     setUnavailableMsg(null);
     statusRef.current = 'playing';
     setStatus('playing');
     currentIndexRef.current = startIndex;
 
-    const availableVoices = getDeviceVoices();
-    if (availableVoices.length > 0) {
-      setVoices(availableVoices);
-    }
-    const chosenVoice = pickPreferredEnglishVoice(availableVoices, voiceKey);
+    const finishSpeech = () => {
+      currentIndexRef.current = 0;
+      statusRef.current = 'idle';
+      setStatus('idle');
+      setActiveProgress(null);
+      sectionCbRef.current?.(null);
+    };
 
-    const speakSentence = (idx: number) => {
-      if (runIdRef.current !== activeRunId) return;
-      if (idx >= list.length) {
-        currentIndexRef.current = 0;
-        statusRef.current = 'idle';
-        setStatus('idle');
-        setActiveProgress(null);
-        sectionCbRef.current?.(null);
-        return;
-      }
-
+    const updateProgress = (idx: number) => {
       const item = list[idx];
       currentIndexRef.current = idx;
       setActiveProgress({
@@ -165,6 +157,65 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
         sectionId: item.sectionId,
         sectionLabel: item.sectionLabel,
       });
+    };
+
+    if (isNativeCapacitorApp()) {
+      const speakNativeSegments = async () => {
+        try {
+          await TextToSpeech.stop();
+          const {languages} = await TextToSpeech.getSupportedLanguages();
+          const nativeLanguage =
+            languages.find((language) => language.toLowerCase() === 'en-ng') ??
+            languages.find((language) => language.toLowerCase() === 'en-gb') ??
+            languages.find((language) => language.toLowerCase() === 'en-us') ??
+            languages.find((language) => language.toLowerCase().startsWith('en-')) ??
+            'en-US';
+          for (let idx = startIndex; idx < list.length; idx += 1) {
+            if (runIdRef.current !== activeRunId) return;
+            updateProgress(idx);
+            await TextToSpeech.speak({
+              text: list[idx].text,
+              lang: nativeLanguage,
+              rate,
+              pitch: DEFAULT_SPEECH_PITCH,
+            });
+          }
+          if (runIdRef.current === activeRunId) finishSpeech();
+        } catch {
+          if (runIdRef.current !== activeRunId) return;
+          statusRef.current = 'idle';
+          setStatus('idle');
+          setActiveProgress(null);
+          sectionCbRef.current?.(null);
+          setUnavailableMsg('Unable to start Read Aloud on this device.');
+        }
+      };
+      void speakNativeSegments();
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+    try {
+      synth.cancel();
+    } catch {
+      // Ignore cancel errors
+    }
+
+    const availableVoices = getDeviceVoices();
+    if (availableVoices.length > 0) {
+      setVoices(availableVoices);
+    }
+    const chosenVoice = pickPreferredEnglishVoice(availableVoices, voiceKey);
+
+    const speakSentence = (idx: number) => {
+      if (runIdRef.current !== activeRunId) return;
+      if (idx >= list.length) {
+        finishSpeech();
+        return;
+      }
+
+      const item = list[idx];
+      updateProgress(idx);
 
       const utterance = new SpeechSynthesisUtterance(item.text);
       utterance.rate = rate;
@@ -213,7 +264,9 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const handleUnload = () => {
-      if ('speechSynthesis' in window) {
+      if (isNativeCapacitorApp()) {
+        void TextToSpeech.stop().catch(() => undefined);
+      } else if ('speechSynthesis' in window) {
         try {
           window.speechSynthesis.cancel();
         } catch {
@@ -232,6 +285,20 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
   const handlePrimaryClick = () => {
     if (!supported) {
       setUnavailableMsg('Read Aloud is not supported in this browser.');
+      return;
+    }
+
+    if (isNativeCapacitorApp()) {
+      if (status === 'playing') {
+        runIdRef.current += 1;
+        void TextToSpeech.stop().catch(() => {
+          setUnavailableMsg('Unable to pause Read Aloud on this device.');
+        });
+        statusRef.current = 'paused';
+        setStatus('paused');
+      } else if (status === 'paused') {
+        speakFrom(currentIndexRef.current, speedRef.current, voiceKeyRef.current);
+      }
       return;
     }
 

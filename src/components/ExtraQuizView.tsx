@@ -12,6 +12,7 @@ import {getExtraSubjectById} from '../data/extraLevels';
 import {getLevelMeta} from '../data/levels';
 import {getAnyOfflineQuizQuestions} from '../data/nigerianQuizzes';
 import type {LearningLevelId, ProgressState} from '../types';
+import {playQuizFeedback} from '../utils/quizSound';
 import {getExtraQuizRecord} from '../utils/storage';
 
 interface ExtraQuizViewProps {
@@ -80,7 +81,9 @@ export const ExtraQuizView: React.FC<ExtraQuizViewProps> = ({
     if (selectedOption !== null) return;
     setSelectedOption(optionIdx);
     const currentQ = questions[currentIndex];
-    if (optionIdx === currentQ.correctIndex) {
+    const isCorrect = optionIdx === currentQ.correctIndex;
+    playQuizFeedback(isCorrect);
+    if (isCorrect) {
       setScore((prev) => prev + 1);
     }
     setAnswers((prev) => [...prev, optionIdx]);
