@@ -30,18 +30,30 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web bundle
+      - name: Validate Android API URL
         env:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || '' }}
+        run: |
+          node --input-type=module -e '
+            const value = process.env.VITE_API_BASE_URL?.trim();
+            if (!value) throw new Error("Set the repository variable VITE_API_BASE_URL to the HTTPS origin hosting /api/tutor.");
+            const url = new URL(value);
+            if (url.protocol !== "https:") throw new Error("VITE_API_BASE_URL must use HTTPS.");
+          '
+
+      - name: Build web bundle
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: npm run build
 
-      - name: Prepare or sync Capacitor Android project
+      - name: Add Capacitor Android project when missing
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
-          else
-            npx cap sync android
           fi
+
+      - name: Sync Capacitor Android plugins and web bundle
+        run: npx cap sync android
 
       - name: Generate WisdomLearn Android icons
         run: npx capacitor-assets generate --android --assetPath assets --iconBackgroundColor '#0F172A'
