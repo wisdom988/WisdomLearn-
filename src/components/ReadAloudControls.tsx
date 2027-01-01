@@ -162,13 +162,15 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
     if (isNativeCapacitorApp()) {
       const speakNativeSegments = async () => {
         try {
-          await TextToSpeech.stop();
-          const {languages} = await TextToSpeech.getSupportedLanguages();
+          let languages: string[] = [];
+          try {
+            ({languages} = await TextToSpeech.getSupportedLanguages());
+          } catch (error) {
+            console.warn('Could not query Android text-to-speech languages; using en-US.', error);
+          }
           const nativeLanguage =
             languages.find((language) => language.toLowerCase() === 'en-ng') ??
-            languages.find((language) => language.toLowerCase() === 'en-gb') ??
             languages.find((language) => language.toLowerCase() === 'en-us') ??
-            languages.find((language) => language.toLowerCase().startsWith('en-')) ??
             'en-US';
           for (let idx = startIndex; idx < list.length; idx += 1) {
             if (runIdRef.current !== activeRunId) return;
@@ -178,16 +180,20 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
               lang: nativeLanguage,
               rate,
               pitch: DEFAULT_SPEECH_PITCH,
+              volume: 1,
             });
           }
           if (runIdRef.current === activeRunId) finishSpeech();
-        } catch {
+        } catch (error) {
           if (runIdRef.current !== activeRunId) return;
+          console.error('Native Read Aloud failed.', error);
           statusRef.current = 'idle';
           setStatus('idle');
           setActiveProgress(null);
           sectionCbRef.current?.(null);
-          setUnavailableMsg('Unable to start Read Aloud on this device.');
+          setUnavailableMsg(
+            'Unable to start Read Aloud. Check that text-to-speech is installed and enabled on this device.'
+          );
         }
       };
       void speakNativeSegments();
@@ -235,12 +241,18 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
         if (event.error === 'canceled' || event.error === 'interrupted') {
           return;
         }
-        speakSentence(idx + 1);
+        console.error('Browser Read Aloud failed.', event.error);
+        statusRef.current = 'idle';
+        setStatus('idle');
+        setActiveProgress(null);
+        sectionCbRef.current?.(null);
+        setUnavailableMsg('Unable to continue Read Aloud on this device.');
       };
 
       try {
         synth.speak(utterance);
-      } catch {
+      } catch (error) {
+        console.error('Browser Read Aloud failed to start.', error);
         statusRef.current = 'idle';
         setStatus('idle');
         setActiveProgress(null);
@@ -298,6 +310,8 @@ export const ReadAloudControls: React.FC<ReadAloudControlsProps> = ({
         setStatus('paused');
       } else if (status === 'paused') {
         speakFrom(currentIndexRef.current, speedRef.current, voiceKeyRef.current);
+      } else {
+        speakFrom(0, speedRef.current, voiceKeyRef.current);
       }
       return;
     }
